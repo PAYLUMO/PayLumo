@@ -180,8 +180,14 @@ export function Confidentialite() {
       <h2>Durée de conservation</h2>
       <ul>
         <li>
-          <strong>Le PDF de votre bulletin n’est pas stocké.</strong> Il est traité en mémoire puis
-          supprimé immédiatement après l’analyse.
+          <strong>Analyse automatique : le PDF de votre bulletin n’est pas stocké.</strong> Il est
+          traité en mémoire puis supprimé immédiatement après l’analyse.
+        </li>
+        <li>
+          <strong>Analyse approfondie :</strong> les documents que vous transmettez (bulletins,
+          convention collective, accord d’entreprise) sont lus par une personne et conservés{' '}
+          <Todo>durée, ex. 30 jours après la remise du compte rendu</Todo>, puis supprimés. Ils ne
+          servent qu’à réaliser votre analyse.
         </li>
         <li>
           <strong>Le résultat de l’analyse</strong> est enregistré uniquement dans votre
@@ -325,6 +331,22 @@ export function Conditions() {
         <Todo>Si un modèle payant est introduit : préciser ici le prix et les modalités de
         paiement, et rappeler que l’exécution immédiate du service fait perdre le droit de
         rétractation (article L221-28 du code de la consommation).</Todo>
+      </p>
+
+      <h2>Analyse approfondie (service payant)</h2>
+      <p>
+        L’analyse approfondie est un service distinct de l’analyse automatique : un compte rendu
+        écrit, réalisé par une personne à partir de vos bulletins, de votre convention collective
+        et de votre accord d’entreprise. Elle est proposée en trois formules, payables en une fois
+        et sans abonnement (1, 3 ou 12 bulletins) ; les prix en vigueur sont ceux affichés sur la{' '}
+        <Link to="/analyse-approfondie">page dédiée</Link> au moment de la commande.{' '}
+        <Todo>À COMPLÉTER : mention HT/TTC et TVA, délai de remise du compte rendu, durée de
+        validité d’une formule de 3 ou 12 bulletins, modalités de remboursement en cas de
+        documents inexploitables, et droit de rétractation du consommateur (14 jours, perdu si
+        l’exécution commence avec son accord exprès — article L221-28 du code de la consommation).</Todo>{' '}
+        Comme pour l’analyse automatique, il s’agit d’une information et non d’un conseil
+        juridique : le compte rendu ne remplace pas votre gestionnaire de paie ni un
+        expert-comptable.
       </p>
 
       <h2>PDF requis — pas un scan</h2>

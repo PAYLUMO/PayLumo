@@ -1,6 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Calculator, FileSearch, Loader2, Lock, Scale, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Calculator,
+  FileSearch,
+  Loader2,
+  Lock,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
+import { formatEuro } from '@shared/lib/money';
+import { DEEP_OFFERS, priceEuros } from '@/features/deep/offers';
 import { BrandMark } from '@/components/Brand';
 import { Button, Card } from '@/components/ui';
 import { useAnalysisStore } from '@/app/store';
@@ -123,6 +135,25 @@ export function HomePage() {
           <h3 className="font-semibold">Comparer mon salaire — gratuit</h3>
           <p className="text-sm text-muted">
             Situez votre net par rapport à votre métier, votre région et votre âge (données INSEE).
+          </p>
+        </div>
+        <ArrowRight size={18} className="shrink-0 text-muted" />
+      </Link>
+
+      <Link
+        to="/analyse-approfondie"
+        className="flex items-center gap-3 rounded-2xl border border-[rgb(var(--border))] p-4 transition-colors hover:surface-2"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">
+          <UserCheck size={20} />
+        </span>
+        <div className="flex-1">
+          <h3 className="font-semibold">
+            Analyse approfondie — dès {formatEuro(priceEuros(DEEP_OFFERS[0]))}
+          </h3>
+          <p className="text-sm text-muted">
+            Votre bulletin relu par une personne, avec votre convention collective et votre accord
+            d’entreprise.
           </p>
         </div>
         <ArrowRight size={18} className="shrink-0 text-muted" />
