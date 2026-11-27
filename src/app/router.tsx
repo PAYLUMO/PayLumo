@@ -8,7 +8,6 @@ import { HistoryPage } from '@/features/history/HistoryPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { ComparatorPage } from '@/features/comparator/ComparatorPage';
 import { CalculatorPage } from '@/features/calculator/CalculatorPage';
-import { DeepAnalysisPage } from '@/features/deep/DeepAnalysisPage';
 import { MentionsLegales, Confidentialite, Conditions } from '@/features/legal/LegalPage';
 import { NotFoundPage } from '@/app/NotFoundPage';
 
@@ -21,7 +20,6 @@ export const router = createBrowserRouter([
       { path: 'analyser', element: <ImportPage /> },
       { path: 'calculateur', element: <CalculatorPage /> },
       { path: 'comparateur', element: <ComparatorPage /> },
-      { path: 'analyse-approfondie', element: <DeepAnalysisPage /> },
       { path: 'resultats/:id', element: <ResultsPage /> },
       { path: 'cotisation/:code', element: <CotisationDetailPage /> },
       { path: 'historique', element: <HistoryPage /> },
