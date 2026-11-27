@@ -8,7 +8,7 @@
 
 import { matchCanonical } from '../data/taxonomy.js';
 import type { RawExtraction } from '../extraction.js';
-import { isForfaitJoursLabel, isSummaryOrHeaderLabel } from './summaryLabels.js';
+import { isNonMonetaryLabel, isSummaryOrHeaderLabel } from './summaryLabels.js';
 import {
   valued,
   type ContribCategory,
@@ -26,12 +26,17 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
   const regime = raw.employee.regime as SocialRegime;
 
   // Filet de sécurité : même si le modèle a laissé passer un total (« Total
-  // salaire brut »…), un intitulé de rubrique, ou un repère contractuel non
-  // monétaire (« Forfait jours » — un nombre de jours, pas un montant), on
-  // l'écarte ici — sinon il est additionné aux lignes détaillées et fausse
-  // la cohérence du brut (double comptage, ou un faux montant en euros).
+  // salaire brut »…), un intitulé de rubrique, ou un repère qui n'est pas une
+  // somme d'argent (nombre de jours du forfait, jours travaillés, heures…), on
+  // l'écarte ici — sinon il est additionné aux lignes détaillées et fausse la
+  // cohérence du brut (double comptage, ou un faux montant en euros).
+  // Deux garde-fous indépendants : l'unité déclarée par le modèle (seuls les
+  // « euros » sont des montants) et le libellé.
   const realGrossItems = raw.grossItems.filter(
-    (g) => !isSummaryOrHeaderLabel(g.label, g.rate != null, true) && !isForfaitJoursLabel(g.label),
+    (g) =>
+      g.unit === 'euros' &&
+      !isSummaryOrHeaderLabel(g.label, g.rate != null, true) &&
+      !isNonMonetaryLabel(g.label),
   );
 
   const grossItems: GrossItem[] = realGrossItems.map((g) => ({
@@ -121,6 +126,7 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       dateEntree: raw.employee.entryDate ?? undefined,
       tempsPartiel:
         raw.employee.partTime ?? (contractHours != null ? contractHours < 151 : undefined),
+      forfaitJours: raw.employee.forfaitJours ?? undefined,
     },
     period: raw.period
       ? valued({ month: raw.period.month, year: raw.period.year }, C)

@@ -1,5 +1,5 @@
 import { approxEqual, formatEuro, roundCents } from '../../lib/money.js';
-import { isNonSoumisLabel } from '../../parsing/summaryLabels.js';
+import { composeGross } from '../grossComposition.js';
 import type { Finding, PassedCheck } from '../findings.js';
 import type { AnalysisContext } from '../context.js';
 
@@ -8,15 +8,14 @@ const whatToDo =
 
 /** Éléments de rémunération exploitables, ou null si le contrôle n'est pas applicable. */
 function compositionInputs(ctx: AnalysisContext) {
-  const { grossItems } = ctx.payslip;
-  if (!ctx.grossConfident || grossItems.length === 0) return null;
-  // Les lignes marquées « non soumis » par le bulletin (indemnité prévoyance,
-  // panier non soumis…) sont de vraies lignes de rémunération mais ne font
-  // pas partie de l'assiette du salaire brut : on les affiche ailleurs, on ne
-  // les compte pas ici.
-  const confident = grossItems.filter((g) => g.amount.confidence >= 0.5 && !isNonSoumisLabel(g.label));
-  if (confident.length === 0) return null;
-  return { confident, sum: roundCents(confident.reduce((s, g) => s + g.amount.value, 0)) };
+  if (!ctx.grossConfident || ctx.payslip.grossItems.length === 0) return null;
+  // Calcul partagé avec l'écran « Composition du salaire brut » : les lignes « non
+  // soumis » et les repères non monétaires (nombre de jours du forfait…) sont
+  // affichés là-bas mais ne comptent pas dans ce total.
+  const comp = composeGross(ctx.payslip);
+  const counted = comp.lines.filter((l) => l.counted);
+  if (counted.length === 0) return null;
+  return { confident: counted.map((l) => l.item), sum: comp.sum, hint: comp.hint };
 }
 
 /** Somme des éléments de rémunération = salaire brut affiché ? */
@@ -24,26 +23,34 @@ export function checkGrossComposition(ctx: AnalysisContext): Finding[] {
   const { gross } = ctx.payslip;
   const inp = compositionInputs(ctx);
   if (!inp) return [];
-  const { sum } = inp;
+  const { sum, hint } = inp;
   const tol = Math.max(0.05, gross.value * 0.005);
   if (approxEqual(sum, gross.value, tol)) return [];
+
+  const hintText = hint
+    ? ` L’écart correspond exactement à la ligne « ${hint.items.map((i) => i.label).join(' » + « ')} » (${formatEuro(hint.amount)}) : elle n’est peut-être pas comptée dans le brut du bulletin, ou ce n’est pas une somme d’argent.`
+    : '';
 
   return [
     {
       id: 'brut:composition',
       code: 'BRUT_INCOHERENT',
-      severity: 'erreur',
+      // « À vérifier » et non « anomalie » : un détail qui ne retombe pas sur le brut
+      // vient bien plus souvent d'une ligne mal lue que d'une erreur de l'employeur.
+      severity: 'avertissement',
       scope: 'BRUT',
       title: 'Le salaire brut ne correspond pas au détail',
       detail:
         `La somme des éléments de rémunération lus (${formatEuro(sum)}) ne correspond pas ` +
         `au salaire brut affiché (${formatEuro(gross.value)}), soit un écart de ` +
-        `${formatEuro(Math.abs(sum - gross.value))}. ` +
-        'Cet écart peut venir d’une prime, d’une absence ou d’un rappel mal pris en compte — ou d’une ligne que PayLumo n’a pas su lire. ' +
+        `${formatEuro(Math.abs(sum - gross.value))}.` +
+        hintText +
+        ' Cet écart peut venir d’une prime, d’une absence ou d’un rappel mal pris en compte — ou d’une ligne que PayLumo a mal lue. ' +
         whatToDo,
       expected: formatEuro(sum),
       found: formatEuro(gross.value),
-      impactEuro: roundCents(sum - gross.value),
+      // Pas d'impact en euros : un écart de composition est trop souvent une erreur
+      // de lecture pour l'annoncer comme un gain ou une perte du salarié.
     },
   ];
 }

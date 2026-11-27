@@ -136,6 +136,8 @@ export interface Payslip {
     coefficient?: string;
     dateEntree?: string; // ISO ou tel quel
     tempsPartiel?: boolean;
+    /** jours de la convention de forfait annuel en jours (cadre autonome), jamais un montant. */
+    forfaitJours?: number;
   };
 
   period: Valued<{ month: number; year: number }>;

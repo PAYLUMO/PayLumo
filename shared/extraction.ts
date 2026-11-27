@@ -35,12 +35,22 @@ export const GrossKind = z.enum([
   'autre',
 ]);
 
+/**
+ * Unité du champ `amount` d'une ligne de rémunération. Seul « euros » désigne
+ * une somme d'argent versée (ou retenue) ce mois-ci. Un nombre de jours (forfait
+ * jours : 216, jours travaillés…), d'heures ou un coefficient n'est PAS un
+ * montant — le modèle doit le dire explicitement plutôt que de le glisser dans
+ * `amount` comme s'il s'agissait d'euros.
+ */
+export const AmountUnit = z.enum(['euros', 'jours', 'heures', 'autre']);
+
 export const RawGrossItem = z.object({
   label: z.string(),
   kind: GrossKind,
   base: num,
   rate: num,
   amount: z.number(),
+  unit: AmountUnit,
 });
 
 export const RawContribution = z.object({
@@ -82,6 +92,8 @@ export const RawExtraction = z.object({
     regime: z.enum(['general', 'alsace-moselle']),
     partTime: z.boolean().nullable(),
     contractHours: num,
+    /** nombre de jours de la convention de forfait annuel en jours (ex. 216, 218), si le bulletin le mentionne. */
+    forfaitJours: num,
   }),
 
   grossItems: z.array(RawGrossItem),

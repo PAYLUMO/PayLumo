@@ -18,7 +18,8 @@
     "entryDate": "01/03/2022",
     "regime": "general",
     "partTime": false,
-    "contractHours": 151.67
+    "contractHours": 151.67,
+    "forfaitJours": null
   },
   "grossItems": [
     {
@@ -26,21 +27,24 @@
       "kind": "base",
       "base": 151.67,
       "rate": null,
-      "amount": 3500
+      "amount": 3500,
+      "unit": "euros"
     },
     {
       "label": "Prime d'ancienneté",
       "kind": "prime",
       "base": null,
       "rate": null,
-      "amount": 150
+      "amount": 150,
+      "unit": "euros"
     },
     {
       "label": "Absence maladie (3 j)",
       "kind": "absence",
       "base": -21,
       "rate": null,
-      "amount": -161.54
+      "amount": -161.54,
+      "unit": "euros"
     }
   ],
   "gross": 3488.46,

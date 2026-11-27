@@ -142,6 +142,7 @@ export function Summary({ analysis }: { analysis: StoredAnalysis }) {
       <p className="mt-4 text-xs text-muted">
         Bulletin : {payslip.employee.emploi ?? 'poste non lu'} ·{' '}
         {payslip.employee.statut === 'inconnu' ? 'statut non lu' : payslip.employee.statut}
+        {payslip.employee.forfaitJours ? ` · forfait ${payslip.employee.forfaitJours} jours/an` : ''}
         {payslip.employee.regime === 'alsace-moselle' ? ' · Alsace-Moselle' : ''} · barème{' '}
         <Link to="/parametres" className="underline">
           {referenceYear}

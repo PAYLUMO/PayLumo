@@ -98,6 +98,9 @@ export function isNonSoumisLabel(label: string): boolean {
   return /\bn(on)? soumis\w*\b/.test(normLabel(label));
 }
 
+/** Forfaits qui sont de vraies sommes en euros : à ne jamais confondre avec le forfait jours. */
+const MONETARY_FORFAIT = /\b(mobilit|teletravail|transport|panier|repas|social|deplacement|garde)\w*/;
+
 /**
  * « Forfait jours » : le nombre de jours de la convention de forfait annuel
  * en jours (régime des cadres autonomes, typiquement 215 à 218 j/an), pas un
@@ -108,5 +111,35 @@ export function isNonSoumisLabel(label: string): boolean {
  * rémunération : à exclure de grossItems, pas seulement de son total.
  */
 export function isForfaitJoursLabel(label: string): boolean {
-  return /\bforfait jours?\b/.test(normLabel(label));
+  const n = normLabel(label);
+  // « Forfait jours », « forfait annuel en jours », « jours de forfait »… — mais pas
+  // les vrais forfaits en euros (mobilités durables, télétravail, panier, social…).
+  if (MONETARY_FORFAIT.test(n)) return false;
+  return /\bforfait\b.*\bjours?\b|\bjours?\b.*\bforfait\b/.test(n);
+}
+
+/**
+ * Libellé qui désigne une QUANTITÉ (nombre de jours, durée…) et non une somme :
+ * « Nombre de jours travaillés », « Nb jours », « Jours de présence »…
+ */
+export function isQuantityLabel(label: string): boolean {
+  const n = normLabel(label);
+  return /^(nombre|nbre|nb)\b/.test(n) || /\bjours? (travaill|ouvr|calendaire|de presence|presents?)\w*/.test(n);
+}
+
+/** Ligne qui n'est pas un montant en euros : repère contractuel ou quantité. */
+export function isNonMonetaryLabel(label: string): boolean {
+  return isForfaitJoursLabel(label) || isQuantityLabel(label);
+}
+
+/**
+ * Indice faible qu'une ligne est un repère et non une rémunération. Ne sert
+ * JAMAIS seul à écarter une ligne : uniquement en complément d'un montant égal
+ * à l'écart exact avec le brut (voir `composeGross`).
+ */
+export function looksNonMonetary(label: string): boolean {
+  if (isNonMonetaryLabel(label)) return true;
+  const n = normLabel(label);
+  if (MONETARY_FORFAIT.test(n)) return false;
+  return /\b(jours?|forfait|nombre|nb|duree|coefficient|indice)\b/.test(n);
 }

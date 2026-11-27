@@ -130,6 +130,7 @@ describe('payslipFromRaw + analyse', () => {
     raw.grossItems.push({
       label: 'Total salaire brut',
       kind: 'autre',
+      unit: 'euros',
       base: null,
       rate: null,
       amount: raw.gross as number,
@@ -150,8 +151,8 @@ describe('payslipFromRaw + analyse', () => {
     // cohérence (écart de 539,26 € signalé à tort comme une anomalie).
     const raw = loadRaw('clarified-sain.raw.json');
     raw.grossItems.push(
-      { label: 'IND.PREVOYANCE N. SOUMIS', kind: 'indemnite', base: 26, rate: null, amount: 439.45 },
-      { label: 'PANIER NON SOUMIS', kind: 'autre', base: 8, rate: null, amount: 83.2 },
+      { label: 'IND.PREVOYANCE N. SOUMIS', kind: 'indemnite', unit: 'euros', base: 26, rate: null, amount: 439.45 },
+      { label: 'PANIER NON SOUMIS', kind: 'autre', unit: 'euros', base: 8, rate: null, amount: 83.2 },
     );
 
     const p = payslipFromRaw(raw);
@@ -171,7 +172,7 @@ describe('payslipFromRaw + analyse', () => {
     // (« 217,00 € » n'existe pas) et la cohérence du brut.
     const raw = loadRaw('clarified-sain.raw.json');
     const nItems = raw.grossItems.length;
-    raw.grossItems.push({ label: 'FORFAIT JOURS', kind: 'autre', base: null, rate: null, amount: 217 });
+    raw.grossItems.push({ label: 'FORFAIT JOURS', kind: 'autre', unit: 'euros', base: null, rate: null, amount: 217 });
 
     const p = payslipFromRaw(raw);
     // contrairement à « non soumis », ce n'est pas une vraie ligne de
