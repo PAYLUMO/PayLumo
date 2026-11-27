@@ -71,7 +71,8 @@ export function SettingsPage() {
           <div className="flex justify-between py-1.5">
             <dt className="text-muted">SMIC horaire</dt>
             <dd className="font-medium">
-              {formatEuro(SMIC_2026[0].horaire)} puis {formatEuro(SMIC_2026[1].horaire)} (1er juin)
+              {formatEuro(SMIC_2026[0].horaire)}, puis {formatEuro(SMIC_2026[1].horaire)} (1er juin),
+              puis {formatEuro(SMIC_2026[2].horaire)} (1er décembre)
             </dd>
           </div>
         </dl>

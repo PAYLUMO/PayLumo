@@ -5,7 +5,10 @@
  * - Plafond de la Sécurité sociale : arrêté du 22 décembre 2025
  *   (PMSS 4 005 € / PASS 48 060 €).
  * - SMIC : revalorisation annuelle au 1er janvier 2026 (+1,18 %) → 12,02 €/h ;
- *   revalorisation automatique au 1er juin 2026 (+2,41 %) → 12,31 €/h.
+ *   revalorisation automatique au 1er juin 2026 (+2,41 %) → 12,31 €/h ;
+ *   relèvement anticipé au 1er décembre 2026 (+1,6 %) → 12,51 €/h, soit
+ *   1 897,35 € bruts/mois (décret n° 2026-1082 du 25 novembre 2026, JO du 26 ;
+ *   vu sur code.travail.gouv.fr et service-public.gouv.fr).
  * - urssaf.fr / boss.gouv.fr pour les seuils et abattements.
  *
  * ⚠️ À revérifier chaque année sur les sources officielles.
@@ -28,6 +31,7 @@ export interface SmicPeriod {
 export const SMIC_2026: SmicPeriod[] = [
   { from: '2026-01-01', horaire: 12.02, mensuel151_67: 1823.03 },
   { from: '2026-06-01', horaire: 12.31, mensuel151_67: 1867.02 },
+  { from: '2026-12-01', horaire: 12.51, mensuel151_67: 1897.35 },
 ];
 
 export function smicAt(dateISO: string): SmicPeriod {
