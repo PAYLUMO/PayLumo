@@ -5,8 +5,12 @@
  */
 
 import type { StoredAnalysis } from '@shared/analysis/types';
+import type { ReviewDocument } from '@shared/analysis/documentReview';
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
+
+/** Les fonctions serverless de Vercel refusent les corps de requête de plus de 4,5 Mo. */
+const MAX_BODY_CHARS = 4_200_000;
 
 export type AnalyzeOutcome =
   | { kind: 'ok'; analysis: StoredAnalysis }
@@ -28,6 +32,7 @@ export async function requestAnalysis(
   code: string,
   file: File,
   conventionLabel?: string | null,
+  documents: ReviewDocument[] = [],
 ): Promise<AnalyzeOutcome> {
   let pdfBase64: string;
   try {
@@ -36,17 +41,27 @@ export async function requestAnalysis(
     return { kind: 'error', message: 'Impossible de lire le fichier. Réessayez.' };
   }
 
+  const body = JSON.stringify({
+    code,
+    pdf: pdfBase64,
+    fileName: file.name,
+    convention: conventionLabel || null,
+    documents: documents.map(({ kind, fileName, text, truncated }) => ({ kind, fileName, text, truncated })),
+  });
+  if (body.length > MAX_BODY_CHARS) {
+    return {
+      kind: 'error',
+      message:
+        'Le bulletin et les documents sont trop volumineux pour être envoyés ensemble (4 Mo au total). Retirez un document ou joignez seulement les extraits utiles.',
+    };
+  }
+
   let res: Response;
   try {
     res = await fetch(`${API}/api/analyze`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        code,
-        pdf: pdfBase64,
-        fileName: file.name,
-        convention: conventionLabel || null,
-      }),
+      body,
     });
   } catch {
     return { kind: 'retry', message: 'Serveur injoignable. Réessayez dans un instant.' };
@@ -76,6 +91,11 @@ export async function requestAnalysis(
       };
     case 'rate_limited':
       return { kind: 'retry', message: 'Trop de demandes. Réessayez dans quelques minutes.' };
+    case 'bad_documents':
+      return {
+        kind: 'error',
+        message: 'Un des documents complémentaires n’a pas pu être utilisé. Retirez-le puis réessayez.',
+      };
     case 'not_pdf':
     case 'too_large':
     case 'empty':

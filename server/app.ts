@@ -2,7 +2,9 @@
  * API PayLumo — analyse d'un bulletin de paie.
  *
  * App Hono partagée par le dev local (`server/dev.ts`) et Vercel (`api/*.ts`).
- *   POST /api/analyze   { code, pdf, fileName, convention? } → StoredAnalysis
+ *   POST /api/analyze   { code, pdf, fileName, convention?, documents? } → StoredAnalysis
+ *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 2 textes
+ *   (convention collective, accord d'entreprise) déjà extraits côté navigateur.
  *
  * L'analyse est débloquée par un code d'accès (`PAYLUMO_ACCESS_CODE`) —
  * garde-fou temporaire le temps de la V1 (voir 2026-09-18 en mémoire projet).
@@ -14,6 +16,8 @@ import { cors } from 'hono/cors';
 import { keyStatus, modelName } from './claude.js';
 import { runAnalysis, TransientError, UnreadableError } from './analyze.js';
 import { findConventionByLabel } from '../shared/data/conventions.js';
+import { MAX_DOC_CHARS, type ReviewDocument } from '../shared/analysis/documentReview.js';
+import type { DocSource } from '../shared/extraction.js';
 
 const MAX_PDF_BYTES = (Number(process.env.MAX_PDF_MB) || 8) * 1024 * 1024;
 const RATE_LIMIT_PER_HOUR = Number(process.env.RATE_LIMIT_PER_HOUR) || 30;
@@ -57,6 +61,34 @@ function decodePdf(raw: unknown): { bytes: Buffer } | { error: string; status: 4
   return { bytes };
 }
 
+const DOC_KINDS = new Set<string>(['convention', 'accord']);
+const MIN_DOC_CHARS = 200;
+
+/** Documents complémentaires : au plus un par type, texte déjà extrait côté navigateur. */
+function parseDocuments(raw: unknown): ReviewDocument[] | { error: 'bad_documents' } {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.length > 2) return { error: 'bad_documents' };
+  const seen = new Set<string>();
+  const docs: ReviewDocument[] = [];
+  for (const item of raw) {
+    const d = item as { kind?: unknown; fileName?: unknown; text?: unknown; truncated?: unknown };
+    if (typeof d.kind !== 'string' || !DOC_KINDS.has(d.kind) || seen.has(d.kind)) {
+      return { error: 'bad_documents' };
+    }
+    if (typeof d.text !== 'string' || d.text.trim().length < MIN_DOC_CHARS) {
+      return { error: 'bad_documents' };
+    }
+    seen.add(d.kind);
+    docs.push({
+      kind: d.kind as DocSource,
+      fileName: typeof d.fileName === 'string' ? d.fileName.slice(0, 120) : 'document.pdf',
+      text: d.text.slice(0, MAX_DOC_CHARS),
+      truncated: d.truncated === true || d.text.length > MAX_DOC_CHARS,
+    });
+  }
+  return docs;
+}
+
 const app = new Hono();
 
 app.use(
@@ -75,7 +107,13 @@ app.post('/api/analyze', async (c) => {
     c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'local';
   if (rateLimited(ip)) return c.json({ error: 'rate_limited' }, 429);
 
-  let body: { code?: unknown; pdf?: unknown; fileName?: unknown; convention?: unknown };
+  let body: {
+    code?: unknown;
+    pdf?: unknown;
+    fileName?: unknown;
+    convention?: unknown;
+    documents?: unknown;
+  };
   try {
     body = await c.req.json();
   } catch {
@@ -87,6 +125,9 @@ app.post('/api/analyze', async (c) => {
   const decoded = decodePdf(body.pdf);
   if ('error' in decoded) return c.json({ error: decoded.error }, decoded.status);
   const { bytes } = decoded;
+  // Le bulletin est obligatoire (vérifié ci-dessus) ; les documents sont facultatifs.
+  const documents = parseDocuments(body.documents);
+  if ('error' in documents) return c.json({ error: documents.error }, 400);
   const fileName = typeof body.fileName === 'string' ? body.fileName.slice(0, 120) : 'bulletin.pdf';
   // On ne retient que les libellés connus du référentiel (pas de texte arbitraire).
   const conventionLabel =
@@ -95,7 +136,7 @@ app.post('/api/analyze', async (c) => {
       : null;
 
   try {
-    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel);
+    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents);
     return c.json(analysis);
   } catch (err) {
     if (err instanceof TransientError) {

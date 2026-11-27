@@ -13,6 +13,7 @@ import { Declarations } from './Declarations';
 import { PasCheck } from './PasCheck';
 import { Positioning } from './Positioning';
 import { Anomalies } from './Anomalies';
+import { DocumentReviewCard } from './DocumentReviewCard';
 
 export function ResultsPage() {
   const { id } = useParams();
@@ -57,6 +58,7 @@ export function ResultsPage() {
       <Summary analysis={analysis} />
       {result.summary.canAnalyze && <CostVsNet payslip={payslip} />}
       <Anomalies result={result} />
+      {analysis.documentReview && <DocumentReviewCard review={analysis.documentReview} />}
       {result.summary.canAnalyze && (
         <>
           <PasCheck payslip={payslip} />

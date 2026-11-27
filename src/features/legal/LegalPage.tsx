@@ -129,6 +129,12 @@ export function Confidentialite() {
           cotisations, et selon votre bulletin, le matricule et le numéro de sécurité sociale.
         </li>
         <li>
+          <strong>Le texte des documents complémentaires</strong> que vous choisissez de joindre
+          (convention collective, accord d’entreprise) : il est extrait dans votre navigateur, seul
+          ce texte est envoyé — pas le fichier. Ces documents ne contiennent en principe pas de
+          données personnelles.
+        </li>
+        <li>
           <strong>Données techniques</strong> : adresse IP, horodatage et informations de requête
           (journaux du serveur), utilisées pour la sécurité et la limitation des abus.
         </li>
@@ -161,7 +167,7 @@ export function Confidentialite() {
         </li>
         <li>
           <strong>Anthropic, PBC</strong> (États-Unis) — le PDF lui est transmis pour en extraire
-          les données. Anthropic agit comme sous-traitant ; dans le cadre de son API, elle ne
+          les données, ainsi que le texte des documents complémentaires éventuellement joints. Anthropic agit comme sous-traitant ; dans le cadre de son API, elle ne
           conserve pas le contenu transmis et ne l’utilise pas pour entraîner ses modèles.
         </li>
       </ul>
@@ -181,7 +187,8 @@ export function Confidentialite() {
       <ul>
         <li>
           <strong>Le PDF de votre bulletin n’est pas stocké.</strong> Il est traité en mémoire puis
-          supprimé immédiatement après l’analyse.
+          supprimé immédiatement après l’analyse. Il en va de même du texte des documents
+          complémentaires.
         </li>
         <li>
           <strong>Le résultat de l’analyse</strong> est enregistré uniquement dans votre
@@ -268,12 +275,18 @@ export function Conditions() {
       <ul>
         <li>peut comporter des erreurs (mauvaise lecture du document, cas non couverts) ;</li>
         <li>
-          ne compare vos taux et cotisations qu’au <strong>barème légal 2026</strong> : votre{' '}
+          compare vos taux et cotisations au <strong>barème légal 2026</strong> : votre{' '}
           <strong>convention collective</strong> peut être renseignée ou détectée pour situer
-          l’analyse, mais elle ne modifie aucun calcul — un écart signalé n’est pas nécessairement
-          une erreur, il peut s’expliquer par votre convention collective, un{' '}
-          <strong>accord d’entreprise</strong> ou votre situation individuelle, que PayLumo ne
-          vérifie pas ;
+          l’analyse, mais elle ne modifie aucun de ces calculs — un écart signalé n’est pas
+          nécessairement une erreur, il peut s’expliquer par votre convention collective, un{' '}
+          <strong>accord d’entreprise</strong> ou votre situation individuelle ;
+        </li>
+        <li>
+          si vous joignez le texte de votre convention collective et/ou de votre accord
+          d’entreprise, une relecture <strong>par intelligence artificielle</strong> compare aussi
+          le bulletin à ces textes. Il s’agit d’une <strong>interprétation</strong>, présentée à
+          part de l’analyse de base : chaque point cite le texte, mais l’IA peut mal comprendre un
+          article ou une ligne du bulletin ;
         </li>
       </ul>
       <p>
@@ -318,10 +331,12 @@ export function Conditions() {
 
       <h2>Lancement de l’analyse — caractère définitif</h2>
       <p>
-        Chaque analyse déclenche la lecture du bulletin par intelligence artificielle, dont le coût
-        est supporté par l’éditeur. Une fois lancée, l’analyse est{' '}
-        <strong>due et non remboursable</strong>, quel que soit le résultat obtenu — y compris si le
-        bulletin s’avère mal lu ou peu exploitable.{' '}
+        Chaque analyse déclenche la lecture du bulletin (et, le cas échéant, des documents
+        complémentaires joints) par intelligence artificielle, dont le coût est supporté par
+        l’éditeur. Une fois lancée, l’analyse est <strong>due et non remboursable</strong>, quel
+        que soit le résultat obtenu — y compris si une ligne a été mal interprétée par l’IA, ou si
+        le bulletin s’avère mal lu ou peu exploitable. L’utilisateur reconnaît ces deux points
+        (absence de remboursement, possibilité d’erreur de l’IA) avant de lancer l’analyse.{' '}
         <Todo>Si un modèle payant est introduit : préciser ici le prix et les modalités de
         paiement, et rappeler que l’exécution immédiate du service fait perdre le droit de
         rétractation (article L221-28 du code de la consommation).</Todo>

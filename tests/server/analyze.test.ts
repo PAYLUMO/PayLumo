@@ -9,6 +9,7 @@ class TransientError extends Error {}
 vi.mock('../../server/analyze.js', () => ({ runAnalysis, UnreadableError, TransientError }));
 
 const { default: app } = await import('../../server/app.js');
+const { MAX_DOC_CHARS } = await import('../../shared/analysis/documentReview.js');
 
 const PDF_B64 = Buffer.from('%PDF-1.4\nfake').toString('base64');
 const CODE = 'ASSIATA';
@@ -85,5 +86,54 @@ describe('POST /api/analyze', () => {
   it('octets non-PDF → 415', async () => {
     const res = await analyze({ code: CODE, pdf: Buffer.from('hello').toString('base64') });
     expect(res.status).toBe(415);
+  });
+});
+
+describe('POST /api/analyze — documents complémentaires', () => {
+  const TEXT = 'Article 3 — prime d’ancienneté égale à 3 % du minimum conventionnel. '.repeat(10);
+  const doc = (kind: string, text = TEXT) => ({ kind, fileName: `${kind}.pdf`, text });
+
+  it('bulletin seul : analyse de base, aucun document transmis', async () => {
+    runAnalysis.mockResolvedValue({ id: 'a_x' });
+    const res = await analyze({ code: CODE, pdf: PDF_B64 });
+    expect(res.status).toBe(200);
+    expect(runAnalysis.mock.calls[0][3]).toEqual([]);
+  });
+
+  it('bulletin + convention + accord : les deux textes sont transmis à l’analyse', async () => {
+    runAnalysis.mockResolvedValue({ id: 'a_x' });
+    const res = await analyze({ code: CODE, pdf: PDF_B64, documents: [doc('convention'), doc('accord')] });
+    expect(res.status).toBe(200);
+    const passed = runAnalysis.mock.calls[0][3];
+    expect(passed.map((d: { kind: string }) => d.kind)).toEqual(['convention', 'accord']);
+    expect(passed[0].truncated).toBe(false);
+  });
+
+  it('documents sans bulletin → 400, analyse non lancée', async () => {
+    const res = await analyze({ code: CODE, documents: [doc('convention')] });
+    expect(res.status).toBe(400);
+    expect(runAnalysis).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['plus de 2 documents', [doc('convention'), doc('accord'), doc('convention')]],
+    ['même type deux fois', [doc('convention'), doc('convention')]],
+    ['type inconnu', [doc('contrat')]],
+    ['texte trop court (PDF scanné)', [doc('convention', 'vide')]],
+    ['pas un tableau', { kind: 'convention' }],
+  ])('%s → 400 bad_documents', async (_label, documents) => {
+    const res = await analyze({ code: CODE, pdf: PDF_B64, documents });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'bad_documents' });
+    expect(runAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('texte au-delà du plafond de lecture : tronqué et signalé', async () => {
+    runAnalysis.mockResolvedValue({ id: 'a_x' });
+    const huge = 'x'.repeat(MAX_DOC_CHARS + 5000);
+    await analyze({ code: CODE, pdf: PDF_B64, documents: [doc('accord', huge)] });
+    const passed = runAnalysis.mock.calls[0][3];
+    expect(passed[0].text).toHaveLength(MAX_DOC_CHARS);
+    expect(passed[0].truncated).toBe(true);
   });
 });

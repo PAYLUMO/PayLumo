@@ -1,9 +1,22 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, FileText, KeyRound, Loader2, RefreshCw, Scale, ShieldCheck, UploadCloud } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  FileText,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Scale,
+  ShieldCheck,
+  UploadCloud,
+} from 'lucide-react';
 import { Button, Card, cx } from '@/components/ui';
 import { useAnalysisStore } from '@/app/store';
 import { CONVENTIONS } from '@shared/data/conventions';
+import type { DocSource } from '@shared/extraction';
+import { DocumentSlot } from './DocumentSlot';
+import { loadDocument, type LoadedDoc } from './docText';
 import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
 import { requestAnalysis } from './requestAnalysis';
@@ -52,7 +65,27 @@ export function ImportPage() {
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [code, setCode] = useState(readStoredCode);
   const [convention, setConvention] = useState(readStoredConvention);
+  const [docs, setDocs] = useState<Partial<Record<DocSource, LoadedDoc>>>({});
+  const [docLoading, setDocLoading] = useState<DocSource | null>(null);
+  const [docErrors, setDocErrors] = useState<Partial<Record<DocSource, string>>>({});
+  const [accepted, setAccepted] = useState(false);
   const { setCurrent } = useAnalysisStore();
+
+  const pickDoc = useCallback(async (kind: DocSource, file: File) => {
+    setDocLoading(kind);
+    setDocErrors((e) => ({ ...e, [kind]: undefined }));
+    const res = await loadDocument(kind, file);
+    setDocLoading(null);
+    if (res.ok) setDocs((d) => ({ ...d, [kind]: res.doc }));
+    else setDocErrors((e) => ({ ...e, [kind]: res.reason }));
+  }, []);
+
+  const removeDoc = useCallback((kind: DocSource) => {
+    setDocs((d) => ({ ...d, [kind]: undefined }));
+    setDocErrors((e) => ({ ...e, [kind]: undefined }));
+  }, []);
+
+  const attached = [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d));
 
   const check = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -82,7 +115,8 @@ export function ImportPage() {
       }
 
       setPhase({ s: 'analyzing', file, masked });
-      const outcome = await requestAnalysis(code.trim(), toSend, convention || null);
+      const toAttach = [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d));
+      const outcome = await requestAnalysis(code.trim(), toSend, convention || null, toAttach);
       if (outcome.kind === 'ok') {
         try {
           sessionStorage.setItem(CODE_KEY, code.trim());
@@ -97,7 +131,7 @@ export function ImportPage() {
       }
       setPhase({ s: 'error', message: outcome.message, file });
     },
-    [code, convention, navigate, setCurrent],
+    [code, convention, docs, navigate, setCurrent],
   );
 
   const loadExample = useCallback(
@@ -125,7 +159,11 @@ export function ImportPage() {
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Analyser un bulletin</h1>
         <p className="mt-1 text-sm text-muted">
-          Importez votre fiche de paie au format PDF. Un code d’accès est demandé avant l’analyse.
+          Importez votre fiche de paie au format PDF (obligatoire). Vous pouvez y ajouter votre{' '}
+          <strong>convention collective</strong> et votre <strong>accord d’entreprise</strong> —
+          jusqu’à 3 documents au total — pour une analyse plus poussée ; sans eux, vous obtenez
+          l’analyse de base (taux de cotisations, SMIC, calculs). Un code d’accès est demandé avant
+          l’analyse.
         </p>
       </div>
 
@@ -243,7 +281,7 @@ export function ImportPage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && code.trim()) void analyze(file);
+                  if (e.key === 'Enter' && code.trim() && accepted && docLoading === null) void analyze(file);
                 }}
                 autoComplete="off"
                 spellCheck={false}
@@ -278,16 +316,81 @@ export function ImportPage() {
             </span>
           </label>
 
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            <strong>PDF natif uniquement</strong> — pas une photo ni un scan (Ctrl+F / ⌘F doit
-            trouver du texte dans le fichier). Une fois lancée, l’analyse est{' '}
-            <strong>due et non remboursable</strong> : elle déclenche un traitement par IA facturé
-            à PayLumo, que le bulletin soit exploitable ou non.
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Documents complémentaires{' '}
+              <span className="font-normal text-muted">(optionnel — 2 PDF maximum)</span>
+            </p>
+            <p className="text-xs text-muted">
+              Avec ces textes, l’analyse compare aussi votre bulletin à votre convention et à votre
+              accord. Sans eux : analyse de base. Ils sont lus dans ce navigateur ; seul leur texte
+              est envoyé.
+            </p>
+            <DocumentSlot
+              label="Convention collective (PDF)"
+              hint="Le texte, ou les extraits sur la rémunération, les primes, les congés."
+              doc={docs.convention}
+              loading={docLoading === 'convention'}
+              error={docErrors.convention}
+              disabled={busy}
+              onPick={(f) => void pickDoc('convention', f)}
+              onRemove={() => removeDoc('convention')}
+            />
+            <DocumentSlot
+              label="Accord d’entreprise (PDF)"
+              hint="Primes, temps de travail, congés… propres à votre entreprise."
+              doc={docs.accord}
+              loading={docLoading === 'accord'}
+              error={docErrors.accord}
+              disabled={busy}
+              onPick={(f) => void pickDoc('accord', f)}
+              onRemove={() => removeDoc('accord')}
+            />
+          </div>
+
+          <div
+            role="note"
+            className="space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+          >
+            <p className="flex items-center gap-2 font-semibold">
+              <AlertTriangle size={18} className="shrink-0" />
+              Important — à lire avant de lancer l’analyse
+            </p>
+            <ul className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm">
+              <li>
+                <strong>Aucun remboursement après le lancement.</strong> Dès que l’analyse par IA
+                démarre, des frais sont engagés côté PayLumo (lecture et analyse par IA). Vous
+                renoncez donc à tout remboursement, que le résultat vous convienne ou non.
+              </li>
+              <li>
+                <strong>L’IA peut mal interpréter des lignes.</strong> Une ligne du bulletin (ou
+                d’un document joint) peut être mal lue ou mal comprise, ce qui peut créer une fausse
+                anomalie ou en manquer une. Vérifiez les résultats ; en cas de doute, demandez à
+                votre gestionnaire de paie.
+              </li>
+              <li>
+                <strong>PDF natif uniquement</strong> — pas une photo ni un scan (Ctrl+F / ⌘F doit
+                trouver du texte dans le fichier).
+              </li>
+            </ul>
+            <label className="flex cursor-pointer items-start gap-2 pt-1 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(e) => setAccepted(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+              />
+              <span>J’ai compris : l’analyse n’est pas remboursable et l’IA peut se tromper.</span>
+            </label>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void analyze(file)} disabled={!code.trim()}>
+            <Button
+              onClick={() => void analyze(file)}
+              disabled={!code.trim() || !accepted || docLoading !== null}
+            >
               Analyser le bulletin
+              {docs.convention || docs.accord ? ' et les documents' : ''}
             </Button>
             <Button variant="ghost" onClick={() => setPhase({ s: 'idle' })}>
               Changer de fichier
@@ -305,7 +408,7 @@ export function ImportPage() {
             </Link>
             . Votre <strong>numéro de sécurité sociale et votre adresse sont masqués dans ce
             navigateur</strong> avant l’envoi. Le PDF est ensuite lu puis supprimé — il n’est pas
-            conservé.
+            conservé ; de même pour le texte des documents complémentaires.
           </p>
         </Card>
       )}
@@ -316,12 +419,16 @@ export function ImportPage() {
           <span className="font-semibold">
             {phase.s === 'redacting'
               ? 'Préparation du fichier (masquage des données personnelles)…'
-              : 'Lecture et analyse du bulletin…'}
+              : attached.length > 0
+                ? 'Lecture et analyse du bulletin et des documents…'
+                : 'Lecture et analyse du bulletin…'}
           </span>
           {phase.s === 'analyzing' && (
             <span className="text-xs text-muted">
               {phase.masked ? `Masqué avant l’envoi : ${phase.masked}. ` : ''}
-              Cela prend généralement une vingtaine de secondes.
+              {attached.length > 0
+                ? 'Cela prend généralement 20 à 40 secondes.'
+                : 'Cela prend généralement une vingtaine de secondes.'}
             </span>
           )}
         </Card>

@@ -1,5 +1,6 @@
 import type { Payslip } from '../parsing/model.js';
 import type { AnalysisResult } from './findings.js';
+import type { DocumentReviewResult } from './documentReview.js';
 
 /** Une analyse complète, telle que stockée localement (IndexedDB). */
 export interface StoredAnalysis {
@@ -12,4 +13,6 @@ export interface StoredAnalysis {
   reader: 'local' | 'ai';
   payslip: Payslip;
   result: AnalysisResult;
+  /** relecture avec convention collective / accord d'entreprise ; absente si aucun document joint. */
+  documentReview?: DocumentReviewResult;
 }

@@ -4,7 +4,13 @@
  * du code d'accès (voir `app.ts`).
  */
 
-import { extractWithClaude, ClaudeRefusalError, ClaudeUnusableError } from './claude.js';
+import {
+  extractWithClaude,
+  reviewWithDocuments,
+  ClaudeRefusalError,
+  ClaudeUnusableError,
+} from './claude.js';
+import { sanitizeReview, type DocumentReviewResult, type ReviewDocument } from '../shared/analysis/documentReview.js';
 import { getNodePdfjs } from './localPdf.js';
 import { extractPdfText } from '../shared/parsing/pdf-core.js';
 import { extractPayslip } from '../shared/parsing/extract.js';
@@ -51,11 +57,45 @@ async function readLocal(pdfBytes: Uint8Array): Promise<Payslip> {
 }
 
 /**
+ * Relecture avec les documents fournis. Ne lève JAMAIS : si elle échoue (délai,
+ * panne, réponse inexploitable), l'analyse de base reste valable et on le dit.
+ */
+async function runReview(
+  pdfBase64: string,
+  docs: ReviewDocument[],
+): Promise<DocumentReviewResult> {
+  const documents = docs.map(({ kind, fileName, truncated }) => ({ kind, fileName, truncated }));
+  try {
+    const raw = await reviewWithDocuments(pdfBase64, docs);
+    const { observations, discarded } = sanitizeReview(raw, docs);
+    return { status: 'ok', documents, observations, discarded };
+  } catch (err) {
+    console.error('[review] indisponible:', err instanceof Error ? err.message : err);
+    return { status: 'unavailable', documents, observations: [], discarded: 0 };
+  }
+}
+
+/**
  * @param pdfBase64 le PDF (base64 sans préfixe data:)
  * @param fileName  pour l'étiquette de l'analyse
  * @param conventionLabel libellé de convention choisi par l'utilisateur, le cas échéant
+ * @param documents convention collective / accord d'entreprise joints (texte déjà extrait)
  */
 export async function runAnalysis(
+  pdfBase64: string,
+  fileName: string,
+  conventionLabel?: string | null,
+  documents: ReviewDocument[] = [],
+): Promise<StoredAnalysis> {
+  // La relecture part en parallèle de la lecture du bulletin : le délai total
+  // reste celui de la plus lente, pas la somme.
+  const review = documents.length > 0 ? runReview(pdfBase64, documents) : null;
+  const stored = await readAndAnalyze(pdfBase64, fileName, conventionLabel);
+  if (review) stored.documentReview = await review;
+  return stored;
+}
+
+async function readAndAnalyze(
   pdfBase64: string,
   fileName: string,
   conventionLabel?: string | null,

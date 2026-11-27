@@ -115,7 +115,38 @@ export const RawExtraction = z.object({
     .nullable(),
 });
 
+/**
+ * Relecture d'un bulletin à la lumière de la convention collective et/ou de
+ * l'accord d'entreprise fournis par l'utilisateur. Seconde lecture, distincte
+ * de la transcription : l'IA interprète ici, donc chaque constat doit citer
+ * mot pour mot le texte source, et le serveur écarte toute citation introuvable
+ * (voir `shared/analysis/documentReview.ts`).
+ */
+export const DocSource = z.enum(['convention', 'accord']);
+
+export const DocObservation = z.object({
+  verdict: z.enum(['conforme', 'ecart', 'a_verifier']),
+  /** sujet en quelques mots, ex. « Prime d'ancienneté ». */
+  topic: z.string(),
+  /** libellé de la ligne du bulletin concernée, si identifiable. */
+  bulletinLine: z.string().nullable(),
+  /** ce que montre le bulletin (montant, taux, nombre de jours…). */
+  onPayslip: z.string(),
+  /** ce que prévoit le texte, si chiffrable. */
+  expected: z.string().nullable(),
+  source: DocSource,
+  /** article / page du texte source, si visible. */
+  reference: z.string().nullable(),
+  /** extrait du texte source recopié mot pour mot. */
+  quote: z.string(),
+  explanation: z.string(),
+});
+
+export const DocumentReviewRaw = z.object({ observations: z.array(DocObservation) });
+
 export type RawExtraction = z.infer<typeof RawExtraction>;
+export type DocObservation = z.infer<typeof DocObservation>;
+export type DocSource = z.infer<typeof DocSource>;
 export type RawContribution = z.infer<typeof RawContribution>;
 export type RawGrossItem = z.infer<typeof RawGrossItem>;
 export type ContribSection = z.infer<typeof ContribSection>;
