@@ -16,6 +16,17 @@ const NIR_RE = new RegExp(
   'gi',
 );
 
+/**
+ * NIR déjà caché en partie par le logiciel de paie (« 9999999****** 99 ») : le
+ * début lisible dit encore le sexe, l'année, le mois de naissance et le
+ * département. On exige sexe + année + mois, puis au moins 4 caractères de masque.
+ */
+const PARTIAL_NIR_RE = new RegExp(
+  `(?<!\\d)[1-478]${SEP}\\d{2}${SEP}(\\d{2})(?:${SEP}(?:\\d{2}|2[ab]))?` +
+    `((?:${SEP}[*•#x]+)+)(?:${SEP}\\d{3}(?![\\d.,]))?(?:${SEP}\\d{2}(?![\\d.,]| \\d))?`,
+  'gi',
+);
+
 const LABEL_RE =
   /s[ée]curit[ée]\s*sociale|\bn[°o]?\s*s\.?\s*s\.?\b|\bnir\b|immatriculation|num[ée]ro\s*d['e ]?assur|assur[ée]?\s*social/i;
 
@@ -56,5 +67,12 @@ export function findNir(text: string): NirMatch[] {
       out.push({ text: full, index: m.index, end: m.index + full.length });
     }
   }
-  return out;
+  PARTIAL_NIR_RE.lastIndex = 0;
+  while ((m = PARTIAL_NIR_RE.exec(text))) {
+    const [full, mm, masked] = m;
+    if (!plausibleMonth(mm) || masked.replace(/[ .-]/g, '').length < 4) continue;
+    if (out.some((o) => m!.index < o.end && m!.index + full.length > o.index)) continue;
+    out.push({ text: full, index: m.index, end: m.index + full.length });
+  }
+  return out.sort((a, b) => a.index - b.index);
 }

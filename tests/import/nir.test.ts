@@ -22,6 +22,31 @@ describe('findNir', () => {
     expect(got[0].text).toBe('1 90 03 2A 123 456');
   });
 
+  // Certains logiciels de paie cachent eux-mêmes une partie du numéro : ce qui
+  // reste (sexe, année et mois de naissance, département) doit être masqué aussi.
+  it.each([
+    '1850575****** 42',
+    '1 85 05 75 *** *** 42',
+    '2900369XXXXXX',
+    '1 85 05 •••••• 42',
+  ])('repère un NIR déjà caché en partie : %s', (nir) => {
+    const got = findNir(`N° SS : ${nir}`);
+    expect(got).toHaveLength(1);
+    expect(got[0].text).toBe(nir);
+  });
+
+  it('NIR partiel : ne déborde pas sur le montant qui suit', () => {
+    const [m] = findNir('N° SS : 1850575****** 3 000,00');
+    expect(m.text).toBe('1850575******');
+  });
+
+  it.each(['Compte 4111 **** **** 12', 'Réf. 1854575******', 'Total *** 18 505,75 ***'])(
+    'des astérisques sans structure de NIR sont ignorés : %s',
+    (text) => {
+      expect(findNir(text)).toHaveLength(0);
+    },
+  );
+
   it('ignore un SIRET (mois implausible)', () => {
     // 123 456 789 00012 → s=1 aa=23 mm=45 → mois 45 rejeté
     expect(findNir('SIRET : 123 456 789 00012')).toHaveLength(0);
