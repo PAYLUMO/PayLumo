@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { Calculator, History, Home, Moon, Scale, Sun } from 'lucide-react';
 import { BrandLockup } from '@/components/Brand';
 import { useTheme } from '@/app/theme';
@@ -62,6 +62,8 @@ export function Layout() {
       <main className="flex-1 px-4 py-5 pb-24 sm:pb-8">
         <Outlet key={pathname} />
       </main>
+      {/* une nouvelle page s'ouvre en haut ; « retour » retrouve la position précédente */}
+      <ScrollRestoration />
 
       <footer className="mb-16 border-t px-4 py-3 text-center text-xs text-muted sm:mb-0">
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">

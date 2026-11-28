@@ -5,6 +5,7 @@ import { BrandMark } from '@/components/Brand';
 import { Button, Card } from '@/components/ui';
 import { useAnalysisStore } from '@/app/store';
 import { DEMO_ID, runDemo } from '@/features/demo/runDemo';
+import { OFFERS_ANCHOR, OffersSection } from '@/features/offers/OffersSection';
 
 /** Après un déploiement, un onglet resté ouvert peut garder en mémoire du code
  * référençant des fichiers qui n'existent plus sur le serveur (assets versionnés
@@ -83,6 +84,13 @@ export function HomePage() {
         </p>
         <button
           type="button"
+          onClick={() => document.getElementById(OFFERS_ANCHOR)?.scrollIntoView({ behavior: 'smooth' })}
+          className="mt-2 text-sm font-medium text-brand-700 underline dark:text-brand-300"
+        >
+          Voir les offres et les prix
+        </button>
+        <button
+          type="button"
           onClick={() => void openDemo()}
           disabled={demoLoading}
           className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline disabled:opacity-60 dark:text-brand-300"
@@ -141,6 +149,8 @@ export function HomePage() {
           </Card>
         ))}
       </section>
+
+      <OffersSection />
 
       <Card className="surface-2 text-sm text-muted">
         <p>

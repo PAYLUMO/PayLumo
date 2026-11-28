@@ -258,9 +258,12 @@ export function Conditions() {
 
       <h2>Accès au service</h2>
       <p>
-        L’accès se fait sans création de compte. <Todo>Le service est gratuit / payant — préciser
-        le modèle et, le cas échéant, les prix. Pendant la phase de lancement, un code d’accès peut
-        être demandé.</Todo>
+        L’accès se fait sans création de compte. Des offres payantes et leurs prix sont annoncés
+        sur le site, mais <strong>le paiement n’est pas encore disponible : aucune somme n’est
+        débitée</strong>. Pendant cette phase de lancement, l’analyse est accessible avec un code
+        d’accès. Le calculateur, le comparateur et l’exemple d’analyse sont gratuits.{' '}
+        <Todo>Avant d’ouvrir le paiement : préciser les prix et les modalités de paiement, et
+        publier les conditions générales de vente.</Todo>
       </p>
       <p>
         PayLumo peut limiter, suspendre ou refuser l’accès en cas d’usage abusif : automatisation,

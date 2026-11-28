@@ -5,6 +5,8 @@ import { Button, Card, SectionTitle, cx } from '@/components/ui';
 import { saveAnalysis } from '@/lib/storage';
 import { MAX_PACK_BULLETINS } from '@shared/analysis/annualReport';
 import type { DocSource } from '@shared/extraction';
+import { formatEuro } from '@shared/lib/money';
+import { OFFERS, PAYMENT_NOTICE } from '@/features/offers/offers';
 import { DocumentSlot } from '@/features/import/DocumentSlot';
 import { LaunchWarning } from '@/features/import/LaunchWarning';
 import { loadDocument, type LoadedDoc } from '@/features/import/docText';
@@ -171,6 +173,10 @@ export function PackPage() {
           Jusqu’à {MAX_PACK_BULLETINS} bulletins, avec votre convention collective et votre accord
           d’entreprise si vous les avez. À la fin : un bilan avec les écarts qui reviennent d’un mois
           à l’autre et l’évolution de votre salaire.
+        </p>
+        <p className="mt-2 text-sm">
+          <strong>{formatEuro(OFFERS.pack.price)}</strong> le pack.{' '}
+          <span className="text-muted">{PAYMENT_NOTICE}</span>
         </p>
         {previous.length > 0 && !started && (
           <p className="mt-2 text-sm">
