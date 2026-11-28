@@ -113,6 +113,7 @@ app.post('/api/analyze', async (c) => {
     fileName?: unknown;
     convention?: unknown;
     documents?: unknown;
+    cacheDocuments?: unknown;
   };
   try {
     body = await c.req.json();
@@ -136,7 +137,10 @@ app.post('/api/analyze', async (c) => {
       : null;
 
   try {
-    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents);
+    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents, {
+      // pack de plusieurs bulletins : les mêmes documents sont réutilisés d'un appel à l'autre
+      cacheDocuments: body.cacheDocuments === true,
+    });
     return c.json(analysis);
   } catch (err) {
     if (err instanceof TransientError) {

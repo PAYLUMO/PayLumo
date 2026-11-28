@@ -33,6 +33,8 @@ export async function requestAnalysis(
   file: File,
   conventionLabel?: string | null,
   documents: ReviewDocument[] = [],
+  /** pack : les mêmes documents resservent pour les bulletins suivants. */
+  { cacheDocuments = false }: { cacheDocuments?: boolean } = {},
 ): Promise<AnalyzeOutcome> {
   let pdfBase64: string;
   try {
@@ -47,6 +49,7 @@ export async function requestAnalysis(
     fileName: file.name,
     convention: conventionLabel || null,
     documents: documents.map(({ kind, fileName, text, truncated }) => ({ kind, fileName, text, truncated })),
+    cacheDocuments,
   });
   if (body.length > MAX_BODY_CHARS) {
     return {

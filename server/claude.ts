@@ -77,6 +77,7 @@ export async function extractWithClaude(pdfBase64: string): Promise<RawExtractio
   } catch (err) {
     throw new ClaudeUnusableError((err as Error).message);
   }
+  logUsage('lecture', msg.usage);
 
   if (msg.stop_reason === 'refusal') {
     throw new ClaudeRefusalError(msg.stop_details?.explanation ?? 'lecture refusée par le modèle');
@@ -106,14 +107,51 @@ Règles :
 
 const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise" } as const;
 
-function buildReviewPrompt(docs: ReviewDocument[]): string {
+const REVIEW_INSTRUCTION =
+  'Relis le bulletin de paie ci-joint à la lumière de ces textes et rends tes constats dans le format demandé.';
+
+function buildSourceBlocks(docs: ReviewDocument[]): string {
   const blocks = docs.map((d) => {
     // une balise fermante dans le texte ne doit pas pouvoir « sortir » du bloc
     const safe = d.text.replaceAll('</texte_source', '< /texte_source');
     const note = d.truncated ? ' (texte tronqué : seule la première partie est fournie)' : '';
     return `<texte_source type="${d.kind}">\n[${DOC_LABEL[d.kind]}${note}]\n${safe}\n</texte_source>`;
   });
-  return `${blocks.join('\n\n')}\n\nRelis le bulletin de paie ci-joint à la lumière de ces textes et rends tes constats dans le format demandé.`;
+  return blocks.join('\n\n');
+}
+
+/**
+ * Contenu du message de relecture. Pour un pack (plusieurs bulletins confrontés
+ * aux MÊMES textes, l'un après l'autre), les textes passent en tête avec un point
+ * de cache : le cache porte sur un préfixe identique, il faut donc que ce qui ne
+ * change pas précède le bulletin, qui change à chaque appel. Les appels suivants
+ * relisent alors les textes au tarif « cache » (environ un dixième).
+ */
+function reviewContent(
+  bulletinPdfBase64: string,
+  docs: ReviewDocument[],
+  cacheDocuments: boolean,
+): Anthropic.ContentBlockParam[] {
+  const bulletin: Anthropic.ContentBlockParam = {
+    type: 'document',
+    source: { type: 'base64', media_type: 'application/pdf', data: bulletinPdfBase64 },
+  };
+  if (!cacheDocuments) {
+    return [bulletin, { type: 'text', text: `${buildSourceBlocks(docs)}\n\n${REVIEW_INSTRUCTION}` }];
+  }
+  return [
+    { type: 'text', text: buildSourceBlocks(docs), cache_control: { type: 'ephemeral' } },
+    bulletin,
+    { type: 'text', text: REVIEW_INSTRUCTION },
+  ];
+}
+
+/** Nombre de jetons consommés (aucun contenu) : sert à mesurer le coût réel d'une analyse. */
+function logUsage(step: 'lecture' | 'relecture', usage: Anthropic.Usage): void {
+  console.log(
+    `[usage] ${step} modèle=${MODEL} entrée=${usage.input_tokens} sortie=${usage.output_tokens} ` +
+      `cache_écrit=${usage.cache_creation_input_tokens ?? 0} cache_lu=${usage.cache_read_input_tokens ?? 0}`,
+  );
 }
 
 const REVIEW_TIMEOUT_MS = 40_000;
@@ -126,6 +164,7 @@ const REVIEW_TIMEOUT_MS = 40_000;
 export async function reviewWithDocuments(
   bulletinPdfBase64: string,
   docs: ReviewDocument[],
+  { cacheDocuments = false }: { cacheDocuments?: boolean } = {},
 ): Promise<DocObservation[]> {
   const msg = await anthropic().messages.parse(
     {
@@ -137,21 +176,11 @@ export async function reviewWithDocuments(
         format: zodOutputFormat(DocumentReviewRaw),
       },
       system: REVIEW_SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'document',
-              source: { type: 'base64', media_type: 'application/pdf', data: bulletinPdfBase64 },
-            },
-            { type: 'text', text: buildReviewPrompt(docs) },
-          ],
-        },
-      ],
+      messages: [{ role: 'user', content: reviewContent(bulletinPdfBase64, docs, cacheDocuments) }],
     },
     { timeout: REVIEW_TIMEOUT_MS, maxRetries: 0 },
   );
+  logUsage('relecture', msg.usage);
 
   if (msg.stop_reason === 'refusal' || !msg.parsed_output) {
     throw new ClaudeUnusableError('relecture non exploitable');

@@ -134,7 +134,8 @@ export function checkGrossToNet(ctx: AnalysisContext): Finding[] {
           whatToDo,
         expected: formatEuro(expectedPaye),
         found: formatEuro(p.netAPayer.value),
-        impactEuro: roundCents(p.netAPayer.value - expectedPaye),
+        // Pas d'impact en euros : une autre retenue après impôt (acompte,
+        // titres-restaurant, saisie…) explique souvent cet écart.
       });
     }
   }

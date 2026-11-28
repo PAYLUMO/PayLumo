@@ -10,6 +10,8 @@ import { ComparatorPage } from '@/features/comparator/ComparatorPage';
 import { CalculatorPage } from '@/features/calculator/CalculatorPage';
 import { MentionsLegales, Confidentialite, Conditions } from '@/features/legal/LegalPage';
 import { NotFoundPage } from '@/app/NotFoundPage';
+import { PackPage } from '@/features/pack/PackPage';
+import { PackReportPage } from '@/features/pack/PackReportPage';
 
 export const router = createBrowserRouter([
   {
@@ -18,6 +20,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'analyser', element: <ImportPage /> },
+      { path: 'pack-annuel', element: <PackPage /> },
+      { path: 'pack-annuel/bilan', element: <PackReportPage /> },
       { path: 'calculateur', element: <CalculatorPage /> },
       { path: 'comparateur', element: <ComparatorPage /> },
       { path: 'resultats/:id', element: <ResultsPage /> },

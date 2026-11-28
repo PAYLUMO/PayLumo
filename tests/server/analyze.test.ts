@@ -109,6 +109,14 @@ describe('POST /api/analyze — documents complémentaires', () => {
     expect(passed[0].truncated).toBe(false);
   });
 
+  it('mise en cache des documents : seulement si demandée (pack)', async () => {
+    runAnalysis.mockResolvedValue({ id: 'a_x' });
+    await analyze({ code: CODE, pdf: PDF_B64, documents: [doc('convention')] });
+    await analyze({ code: CODE, pdf: PDF_B64, documents: [doc('convention')], cacheDocuments: true });
+    await analyze({ code: CODE, pdf: PDF_B64, documents: [doc('convention')], cacheDocuments: 'oui' });
+    expect(runAnalysis.mock.calls.map((c) => c[4].cacheDocuments)).toEqual([false, true, false]);
+  });
+
   it('documents sans bulletin → 400, analyse non lancée', async () => {
     const res = await analyze({ code: CODE, documents: [doc('convention')] });
     expect(res.status).toBe(400);

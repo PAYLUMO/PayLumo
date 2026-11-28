@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle,
   Check,
   FileText,
   KeyRound,
@@ -16,6 +15,7 @@ import { useAnalysisStore } from '@/app/store';
 import { CONVENTIONS } from '@shared/data/conventions';
 import type { DocSource } from '@shared/extraction';
 import { DocumentSlot } from './DocumentSlot';
+import { LaunchWarning } from './LaunchWarning';
 import { loadDocument, type LoadedDoc } from './docText';
 import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
@@ -164,6 +164,12 @@ export function ImportPage() {
           jusqu’à 3 documents au total — pour une analyse plus poussée ; sans eux, vous obtenez
           l’analyse de base (taux de cotisations, SMIC, calculs). Un code d’accès est demandé avant
           l’analyse.
+        </p>
+        <p className="mt-2 text-sm">
+          Plusieurs mois à vérifier ?{' '}
+          <Link to="/pack-annuel" className="font-medium text-brand-700 underline dark:text-brand-300">
+            Pack annuel : jusqu’à 12 bulletins et un bilan sur l’année
+          </Link>
         </p>
       </div>
 
@@ -348,41 +354,7 @@ export function ImportPage() {
             />
           </div>
 
-          <div
-            role="note"
-            className="space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
-          >
-            <p className="flex items-center gap-2 font-semibold">
-              <AlertTriangle size={18} className="shrink-0" />
-              Important — à lire avant de lancer l’analyse
-            </p>
-            <ul className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm">
-              <li>
-                <strong>Aucun remboursement après le lancement.</strong> Dès que l’analyse par IA
-                démarre, des frais sont engagés côté PayLumo (lecture et analyse par IA). Vous
-                renoncez donc à tout remboursement, que le résultat vous convienne ou non.
-              </li>
-              <li>
-                <strong>L’IA peut mal interpréter des lignes.</strong> Une ligne du bulletin (ou
-                d’un document joint) peut être mal lue ou mal comprise, ce qui peut créer une fausse
-                anomalie ou en manquer une. Vérifiez les résultats ; en cas de doute, demandez à
-                votre gestionnaire de paie.
-              </li>
-              <li>
-                <strong>PDF natif uniquement</strong> — pas une photo ni un scan (Ctrl+F / ⌘F doit
-                trouver du texte dans le fichier).
-              </li>
-            </ul>
-            <label className="flex cursor-pointer items-start gap-2 pt-1 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(e) => setAccepted(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
-              />
-              <span>J’ai compris : l’analyse n’est pas remboursable et l’IA peut se tromper.</span>
-            </label>
-          </div>
+          <LaunchWarning accepted={accepted} onChange={setAccepted} />
 
           <div className="flex flex-wrap gap-2">
             <Button

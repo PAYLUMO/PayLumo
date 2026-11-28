@@ -9,6 +9,8 @@ import { describe, it, expect } from 'vitest';
 import { RawExtraction } from '@shared/extraction';
 import { payslipFromRaw } from '@shared/parsing/fromRaw';
 import { analyzePayslip } from '@shared/analysis/engine';
+import { buildAnnualReport } from '@shared/analysis/annualReport';
+import type { StoredAnalysis } from '@shared/analysis/types';
 import { matchCanonical } from '@shared/data/taxonomy';
 
 type Raw = RawExtraction;
@@ -233,5 +235,24 @@ describe('retenues après cotisations (titres-restaurant…)', () => {
       { label: 'Total des retenues', amount: -809.96 },
     ];
     expect(payslipFromRaw(r).netAdjustments).toEqual([ticket]);
+  });
+});
+
+describe('pack annuel', () => {
+  it('des remarques « info » ne créent aucun montant cumulé', () => {
+    const months: StoredAnalysis[] = [2, 3].map((m) => {
+      const r = raw();
+      r.period = { month: m, year: 2026 };
+      setLine(line(r, 'Complémentaire tranche 1'), GROSS, 4.2, 6.3);
+      rebalance(r);
+      const payslip = payslipFromRaw(r);
+      return {
+        id: `m${m}`, createdAt: m, fileName: `bulletin-${m}.pdf`, label: `mois ${m}`,
+        reader: 'ai', payslip, result: analyzePayslip(payslip),
+      };
+    });
+    const report = buildAnnualReport(months);
+    expect(report.cumulative).toMatchObject({ inFavour: 0, against: 0 });
+    expect(report.recurring).toEqual([]);
   });
 });
