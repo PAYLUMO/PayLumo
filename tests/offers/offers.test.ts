@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { OFFER_LIST, OFFERS, PAYMENT_NOTICE } from '@/features/offers/offers';
+import {
+  documentsForOffer,
+  OFFER_LIST,
+  OFFERS,
+  PAYMENT_NOTICE,
+  singleOfferFromParam,
+} from '@/features/offers/offers';
 import { MAX_PACK_BULLETINS } from '@shared/analysis/annualReport';
 
 describe('offres annoncées', () => {
@@ -27,6 +33,25 @@ describe('offres annoncées', () => {
   it('tant qu’il n’y a pas de paiement, le dire clairement', () => {
     expect(PAYMENT_NOTICE).toMatch(/aucune somme n’est débitée/);
     expect(PAYMENT_NOTICE).toMatch(/code d’accès/);
+  });
+
+  it('le bouton de l’accueil arrive sur la page d’import avec la bonne offre cochée', () => {
+    for (const id of ['essentiel', 'complet'] as const) {
+      const url = new URL(OFFERS[id].cta.to, 'https://exemple.test');
+      expect(url.pathname).toBe('/analyser');
+      expect(singleOfferFromParam(url.searchParams.get('offre'))).toBe(id);
+    }
+  });
+
+  it('sans choix (ou avec une adresse inconnue), aucune offre n’est cochée d’avance', () => {
+    for (const value of [null, '', 'pack', 'premium']) expect(singleOfferFromParam(value)).toBeNull();
+  });
+
+  it('seul le Complet envoie les textes joints', () => {
+    const docs = ['convention', 'accord'];
+    expect(documentsForOffer('complet', docs)).toEqual(docs);
+    expect(documentsForOffer('essentiel', docs)).toEqual([]);
+    expect(documentsForOffer(null, docs)).toEqual([]);
   });
 
   it('aucune promesse que l’application ne tient pas', () => {

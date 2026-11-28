@@ -11,6 +11,18 @@
 import { MAX_PACK_BULLETINS } from '@shared/analysis/annualReport';
 
 export type OfferId = 'essentiel' | 'complet' | 'pack';
+/** Les offres qui portent sur un seul bulletin (le pack a sa propre page). */
+export type SingleOfferId = Exclude<OfferId, 'pack'>;
+
+/** Offre demandée par l'adresse (`/analyser?offre=complet`), sinon aucune. */
+export function singleOfferFromParam(value: string | null): SingleOfferId | null {
+  return value === 'essentiel' || value === 'complet' ? value : null;
+}
+
+/** Seul le Complet compare le bulletin aux textes joints. */
+export function documentsForOffer<T>(offer: SingleOfferId | null, documents: T[]): T[] {
+  return offer === 'complet' ? documents : [];
+}
 
 export interface Offer {
   id: OfferId;
@@ -41,7 +53,7 @@ export const OFFERS: Record<OfferId, Offer> = {
       'Chaque ligne expliquée simplement',
       'Net imposable et repères pour vos déclarations',
     ],
-    cta: { label: 'Analyser un bulletin', to: '/analyser' },
+    cta: { label: 'Analyser un bulletin', to: '/analyser?offre=essentiel' },
   },
   complet: {
     id: 'complet',
@@ -55,7 +67,7 @@ export const OFFERS: Record<OfferId, Offer> = {
       'Accord d’entreprise facultatif : sans lui, la comparaison se fait avec la convention seule',
       'Chaque constat cite le passage du texte',
     ],
-    cta: { label: 'Analyser avec ma convention', to: '/analyser' },
+    cta: { label: 'Analyser avec ma convention', to: '/analyser?offre=complet' },
     recommended: true,
   },
   pack: {

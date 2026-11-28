@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   FileText,
@@ -14,6 +14,14 @@ import { Button, Card, cx } from '@/components/ui';
 import { useAnalysisStore } from '@/app/store';
 import { CONVENTIONS } from '@shared/data/conventions';
 import type { DocSource } from '@shared/extraction';
+import { formatEuro } from '@shared/lib/money';
+import { OfferPicker } from '@/features/offers/OfferPicker';
+import {
+  documentsForOffer,
+  OFFERS,
+  singleOfferFromParam,
+  type SingleOfferId,
+} from '@/features/offers/offers';
 import { DocumentSlot } from './DocumentSlot';
 import { LaunchWarning } from './LaunchWarning';
 import { loadDocument, type LoadedDoc } from './docText';
@@ -24,13 +32,6 @@ import { requestAnalysis } from './requestAnalysis';
 const CODE_KEY = 'paylumo.accessCode';
 const CONVENTION_KEY = 'paylumo.convention';
 const CONVENTIONS_SORTED = [...CONVENTIONS].sort((a, b) => a.label.localeCompare(b.label, 'fr'));
-
-const INCLUDED = [
-  'Chaque taux comparé au barème légal 2026',
-  'Anomalies détectées + impact estimé en euros',
-  'Décomposition du salaire brut et passage au net',
-  'Explication de chaque cotisation',
-];
 
 type Phase =
   | { s: 'idle' }
@@ -69,6 +70,11 @@ export function ImportPage() {
   const [docLoading, setDocLoading] = useState<DocSource | null>(null);
   const [docErrors, setDocErrors] = useState<Partial<Record<DocSource, string>>>({});
   const [accepted, setAccepted] = useState(false);
+  const [params] = useSearchParams();
+  // aucune offre cochée d'avance : seule celle choisie sur l'accueil est reprise
+  const [offer, setOffer] = useState<SingleOfferId | null>(() =>
+    singleOfferFromParam(params.get('offre')),
+  );
   const { setCurrent } = useAnalysisStore();
 
   const pickDoc = useCallback(async (kind: DocSource, file: File) => {
@@ -85,7 +91,12 @@ export function ImportPage() {
     setDocErrors((e) => ({ ...e, [kind]: undefined }));
   }, []);
 
-  const attached = [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d));
+  /** les textes qui partiront avec le bulletin, selon l'offre choisie. */
+  const attached = documentsForOffer(
+    offer,
+    [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d)),
+  );
+  const canLaunch = offer !== null && code.trim() !== '' && accepted && docLoading === null;
 
   const check = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -115,7 +126,10 @@ export function ImportPage() {
       }
 
       setPhase({ s: 'analyzing', file, masked });
-      const toAttach = [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d));
+      const toAttach = documentsForOffer(
+        offer,
+        [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d)),
+      );
       const outcome = await requestAnalysis(code.trim(), toSend, convention || null, toAttach);
       if (outcome.kind === 'ok') {
         try {
@@ -131,7 +145,7 @@ export function ImportPage() {
       }
       setPhase({ s: 'error', message: outcome.message, file });
     },
-    [code, convention, docs, navigate, setCurrent],
+    [code, convention, docs, offer, navigate, setCurrent],
   );
 
   const loadExample = useCallback(
@@ -159,24 +173,17 @@ export function ImportPage() {
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Analyser un bulletin</h1>
         <p className="mt-1 text-sm text-muted">
-          Importez votre fiche de paie au format PDF (obligatoire). Vous pouvez y ajouter votre{' '}
-          <strong>convention collective</strong> et votre <strong>accord d’entreprise</strong> —
-          jusqu’à 3 documents au total — pour une analyse plus poussée ; sans eux, vous obtenez
-          l’analyse de base (taux de cotisations, SMIC, calculs). Un code d’accès est demandé avant
-          l’analyse.
-        </p>
-        <p className="mt-2 text-sm">
-          Plusieurs mois à vérifier ?{' '}
-          <Link to="/pack-annuel" className="font-medium text-brand-700 underline dark:text-brand-300">
-            Pack annuel : jusqu’à 12 bulletins et un bilan sur l’année
-          </Link>
+          Choisissez votre offre, puis importez votre fiche de paie au format PDF. Un code d’accès
+          est demandé avant l’analyse.
         </p>
       </div>
+
+      {!busy && <OfferPicker value={offer} onChange={setOffer} />}
 
       {(phase.s === 'idle' || (phase.s === 'error' && !phase.file)) && (
         <Card
           className={cx(
-            'flex flex-col items-center gap-3 border-2 border-dashed py-12 text-center transition-colors',
+            'flex flex-col items-center gap-3 border-2 border-dashed py-6 text-center transition-colors sm:py-12',
             dragging
               ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40'
               : 'border-[rgb(var(--border))]',
@@ -192,7 +199,7 @@ export function ImportPage() {
             void check(e.dataTransfer.files?.[0]);
           }}
         >
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">
+          <span className="hidden h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-brand-700 sm:flex dark:bg-brand-900/50 dark:text-brand-300">
             <UploadCloud size={26} />
           </span>
           <div>
@@ -264,17 +271,25 @@ export function ImportPage() {
             </span>
           </div>
 
-          <div className="rounded-xl surface-2 p-4">
-            <span className="font-semibold">Ce que l’analyse contient</span>
-            <ul className="mt-3 space-y-1.5 text-sm">
-              {INCLUDED.map((t) => (
-                <li key={t} className="flex gap-2">
-                  <Check size={16} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {offer ? (
+            <div className="rounded-xl surface-2 p-4">
+              <span className="font-semibold">
+                Votre offre : {OFFERS[offer].name} · {formatEuro(OFFERS[offer].price)}
+              </span>
+              <ul className="mt-3 space-y-1.5 text-sm">
+                {OFFERS[offer].features.map((t) => (
+                  <li key={t} className="flex gap-2">
+                    <Check size={16} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-brand-500 bg-brand-50 p-3 text-sm font-medium dark:bg-brand-950/40">
+              Choisissez une offre ci-dessus pour continuer.
+            </p>
+          )}
 
           <label className="block text-sm font-medium">
             Code d’accès
@@ -287,7 +302,7 @@ export function ImportPage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && code.trim() && accepted && docLoading === null) void analyze(file);
+                  if (e.key === 'Enter' && canLaunch) void analyze(file);
                 }}
                 autoComplete="off"
                 spellCheck={false}
@@ -322,52 +337,85 @@ export function ImportPage() {
             </span>
           </label>
 
-          <div className="space-y-2">
-            <p className="text-sm font-medium">
-              Documents complémentaires{' '}
-              <span className="font-normal text-muted">(optionnel — 2 PDF maximum)</span>
-            </p>
+          {offer === 'complet' && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                Vos textes{' '}
+                <span className="font-normal text-muted">
+                  (convention collective ; accord d’entreprise si vous l’avez)
+                </span>
+              </p>
+              <p className="text-xs text-muted">
+                L’analyse compare aussi votre bulletin à ces textes. Ils sont lus dans ce navigateur ;
+                seul leur texte est envoyé.
+              </p>
+              <DocumentSlot
+                label="Convention collective (PDF)"
+                hint="Le texte, ou les extraits sur la rémunération, les primes, les congés."
+                doc={docs.convention}
+                loading={docLoading === 'convention'}
+                error={docErrors.convention}
+                disabled={busy}
+                onPick={(f) => void pickDoc('convention', f)}
+                onRemove={() => removeDoc('convention')}
+              />
+              <DocumentSlot
+                label="Accord d’entreprise (PDF)"
+                hint="Primes, temps de travail, congés… propres à votre entreprise."
+                doc={docs.accord}
+                loading={docLoading === 'accord'}
+                error={docErrors.accord}
+                disabled={busy}
+                onPick={(f) => void pickDoc('accord', f)}
+                onRemove={() => removeDoc('accord')}
+              />
+              {attached.length === 0 && (
+                <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                  Aucun texte joint : vous obtiendrez la même analyse qu’avec l’Essentiel. Ajoutez le
+                  PDF de votre convention collective, ou{' '}
+                  <button type="button" onClick={() => setOffer('essentiel')} className="font-semibold underline">
+                    choisissez l’Essentiel
+                  </button>
+                  .
+                </p>
+              )}
+            </div>
+          )}
+
+          {offer === 'essentiel' && (
             <p className="text-xs text-muted">
-              Avec ces textes, l’analyse compare aussi votre bulletin à votre convention et à votre
-              accord. Sans eux : analyse de base. Ils sont lus dans ce navigateur ; seul leur texte
-              est envoyé.
+              La comparaison avec votre convention collective et votre accord d’entreprise fait partie
+              de l’offre Complet.{' '}
+              <button
+                type="button"
+                onClick={() => setOffer('complet')}
+                className="font-semibold text-brand-700 underline dark:text-brand-300"
+              >
+                Passer au Complet
+              </button>
             </p>
-            <DocumentSlot
-              label="Convention collective (PDF)"
-              hint="Le texte, ou les extraits sur la rémunération, les primes, les congés."
-              doc={docs.convention}
-              loading={docLoading === 'convention'}
-              error={docErrors.convention}
-              disabled={busy}
-              onPick={(f) => void pickDoc('convention', f)}
-              onRemove={() => removeDoc('convention')}
-            />
-            <DocumentSlot
-              label="Accord d’entreprise (PDF)"
-              hint="Primes, temps de travail, congés… propres à votre entreprise."
-              doc={docs.accord}
-              loading={docLoading === 'accord'}
-              error={docErrors.accord}
-              disabled={busy}
-              onPick={(f) => void pickDoc('accord', f)}
-              onRemove={() => removeDoc('accord')}
-            />
-          </div>
+          )}
 
           <LaunchWarning accepted={accepted} onChange={setAccepted} />
 
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => void analyze(file)}
-              disabled={!code.trim() || !accepted || docLoading !== null}
+              disabled={!canLaunch}
             >
               Analyser le bulletin
-              {docs.convention || docs.accord ? ' et les documents' : ''}
+              {attached.length > 0 ? ' et les documents' : ''}
             </Button>
             <Button variant="ghost" onClick={() => setPhase({ s: 'idle' })}>
               Changer de fichier
             </Button>
           </div>
+          {offer && (
+            <p className="text-xs text-muted">
+              Offre {OFFERS[offer].name} à {formatEuro(OFFERS[offer].price)} : rien n’est débité
+              aujourd’hui.
+            </p>
+          )}
 
           <p className="text-xs text-muted">
             En lançant l’analyse, vous acceptez les{' '}
