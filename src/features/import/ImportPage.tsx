@@ -339,14 +339,9 @@ export function ImportPage() {
 
           {offer === 'complet' && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">
-                Vos textes{' '}
-                <span className="font-normal text-muted">
-                  (convention collective ; accord d’entreprise si vous l’avez)
-                </span>
-              </p>
+              <p className="text-sm font-medium">Convention et accord d’entreprise</p>
               <p className="text-xs text-muted">
-                L’analyse compare aussi votre bulletin à ces textes. Ils sont lus dans ce navigateur ;
+                PayLumo compare aussi votre bulletin à ces documents. Ils sont lus dans ce navigateur :
                 seul leur texte est envoyé.
               </p>
               <DocumentSlot
@@ -361,7 +356,7 @@ export function ImportPage() {
               />
               <DocumentSlot
                 label="Accord d’entreprise (PDF)"
-                hint="Primes, temps de travail, congés… propres à votre entreprise."
+                hint="Facultatif : primes, temps de travail, congés propres à votre entreprise."
                 doc={docs.accord}
                 loading={docLoading === 'accord'}
                 error={docErrors.accord}
@@ -370,10 +365,14 @@ export function ImportPage() {
                 onRemove={() => removeDoc('accord')}
               />
               {attached.length === 0 && (
-                <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                  Aucun texte joint : vous obtiendrez la même analyse qu’avec l’Essentiel. Ajoutez le
-                  PDF de votre convention collective, ou{' '}
-                  <button type="button" onClick={() => setOffer('essentiel')} className="font-semibold underline">
+                <p className="rounded-xl surface-2 p-3 text-xs text-muted">
+                  Sans document, le résultat sera le même qu’avec l’Essentiel. Ajoutez votre
+                  convention collective, ou{' '}
+                  <button
+                    type="button"
+                    onClick={() => setOffer('essentiel')}
+                    className="font-semibold text-brand-700 underline dark:text-brand-300"
+                  >
                     choisissez l’Essentiel
                   </button>
                   .

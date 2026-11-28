@@ -59,6 +59,8 @@ describe('offres annoncées', () => {
     // la convention n'est pas récupérée toute seule, et le cumul n'est pas un « dû »
     expect(text).not.toMatch(/automatique/i);
     expect(text).not.toMatch(/total (potentiellement )?dû/i);
+    // formule jugée mauvaise : on nomme la convention et l'accord
+    expect(text).not.toMatch(/vos textes/i);
     expect(OFFERS.complet.features.join(' ')).toMatch(/PDF de votre convention/);
   });
 });
