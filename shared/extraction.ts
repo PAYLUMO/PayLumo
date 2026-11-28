@@ -109,6 +109,14 @@ export const RawExtraction = z.object({
   /** Montant de la ligne « Coût total employeur » / « Coût global », si affichée. */
   employerCost: num,
 
+  /**
+   * Retenues et ajouts APRÈS les cotisations (entre leur total et le net à payer
+   * avant impôt) : titres-restaurant, acompte, remboursement de frais… Signés
+   * (retenue négative). Ils ne font pas partie du brut ; sans cette place, le
+   * passage du brut au net paraît faux sur tout bulletin avec titres-restaurant.
+   */
+  netAdjustments: z.array(z.object({ label: z.string(), amount: z.number() })),
+
   netTaxable: num,
   netSocial: num,
   incomeTaxRate: num,

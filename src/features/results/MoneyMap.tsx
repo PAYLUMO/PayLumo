@@ -1,7 +1,8 @@
 import { formatEuro, roundCents } from '@shared/lib/money';
 import { Card, SectionTitle } from '@/components/ui';
 import type { Payslip } from '@shared/parsing/model';
-import { COTIS_COLOR, IMPOT_COLOR, NET_COLOR } from './categoryViz';
+import { COTIS_COLOR, IMPOT_COLOR, NET_COLOR, OTHER_COLOR } from './categoryViz';
+import { netDeductions } from './costBreakdown';
 import { Donut, type DonutSegment } from './charts';
 
 export function MoneyMap({ payslip }: { payslip: Payslip }) {
@@ -14,7 +15,8 @@ export function MoneyMap({ payslip }: { payslip: Payslip }) {
       payslip.contributions.reduce((s, c) => s + Math.abs(c.employee?.amount?.value ?? 0), 0),
     );
   const pas = payslip.pas?.amount?.value ?? 0;
-  const netPaye = payslip.netAPayer.value || roundCents(gross - totalSal - pas);
+  const other = netDeductions(payslip);
+  const netPaye = payslip.netAPayer.value || roundCents(gross - totalSal - pas - other.amount);
 
   const rows: { color: string; title: string; note: string; euro: number }[] = [
     { color: NET_COLOR, title: 'Net à payer', note: 'ce qui arrive sur votre compte', euro: netPaye },
@@ -31,6 +33,14 @@ export function MoneyMap({ payslip }: { payslip: Payslip }) {
       title: 'Prélèvement à la source',
       note: 'impôt sur le revenu, reversé aux impôts',
       euro: pas,
+    });
+  }
+  if (other.amount > 0) {
+    rows.push({
+      color: OTHER_COLOR,
+      title: 'Autres retenues',
+      note: other.labels.join(', '),
+      euro: other.amount,
     });
   }
 

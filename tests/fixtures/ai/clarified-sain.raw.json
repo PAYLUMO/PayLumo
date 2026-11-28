@@ -205,5 +205,6 @@
   "incomeTaxAmount": -108.95,
   "netBeforeTax": 2740,
   "netPaid": 2631.05,
-  "cumuls": null
+  "cumuls": null,
+  "netAdjustments": []
 }

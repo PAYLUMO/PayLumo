@@ -155,7 +155,13 @@ export const TAXONOMY: TaxonomyEntry[] = [
     category: 'RETRAITE',
     label: 'Retraite supplémentaire',
     section: 'RETRAITE',
-    patterns: [/retraite suppl/, /art(icle)? ?83/, /per ?(ob|entreprise|collectif)/, /sur.?complementaire/],
+    patterns: [
+      /retraite suppl/,
+      /art(icle)? ?83/,
+      /per ?(ob|entreprise|collectif)/,
+      /sur.?complementaire/,
+      /^supplementaire (tranche|t[12ab]\b)/,
+    ],
   },
 
   // --- Santé
@@ -221,7 +227,7 @@ export const TAXONOMY: TaxonomyEntry[] = [
     category: 'FAMILLE',
     label: 'Allocations familiales',
     section: 'FAMILLE',
-    patterns: [/alloc.*famil/, /\baf\b/, /prestations familiales/],
+    patterns: [/alloc.*famil/, /\baf\b/, /prestations familiales/, /^famille\b/, /securite sociale.{0,3}famille/],
   },
 
   // --- Chômage
@@ -261,7 +267,7 @@ export const TAXONOMY: TaxonomyEntry[] = [
     category: 'AUTRES',
     label: 'Contribution solidarité autonomie',
     section: 'AUTRES',
-    patterns: [/solidarite autonomie/, /\bcsa\b/, /contribution autonomie/],
+    patterns: [/solidarite autonomie/, /\bcsa\b/, /contribution autonomie/, /^contribution (de )?solidarite$/],
   },
   {
     code: 'FNAL',

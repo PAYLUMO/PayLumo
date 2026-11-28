@@ -71,26 +71,34 @@ function grossToNetInputs(ctx: AnalysisContext) {
     bulletinTotalSal != null && bulletinTotalSal > 0
       ? roundCents(bulletinTotalSal)
       : roundCents(salAmounts.reduce((s, v) => s + Math.abs(v.value), 0));
-  const expectedNet = roundCents(p.gross.value - totalSal);
+  const afterContributions = roundCents(p.gross.value - totalSal);
+  // retenues / ajouts après cotisations (titres-restaurant, acompte…)
+  const adjustments = roundCents((p.netAdjustments ?? []).reduce((s, a) => s + a.amount, 0));
+  const expectedNet = roundCents(afterContributions + adjustments);
   const netAvant = p.netAvantImpot?.value;
   const target =
     netAvant ??
     (p.netAPayer.value && p.pas?.amount ? roundCents(p.netAPayer.value + p.pas.amount.value) : undefined);
-  return { totalSal, expectedNet, target };
+  // Filet : si brut − cotisations retombe sur le « montant net social » du bulletin,
+  // le calcul est vérifié et le reste de l'écart tient à des retenues après coup.
+  const social = p.netSocial?.value;
+  const matchesNetSocial =
+    social != null && approxEqual(afterContributions, social, Math.max(1, p.gross.value * 0.01));
+  return { totalSal, adjustments, expectedNet, target, matchesNetSocial };
 }
 
-/** brut − cotisations salariales ≈ net à payer avant impôt. */
+/** brut − cotisations salariales (+ retenues après cotisations) ≈ net à payer avant impôt. */
 export function checkGrossToNet(ctx: AnalysisContext): Finding[] {
   const p = ctx.payslip;
   const inp = grossToNetInputs(ctx);
   if (!inp) return [];
-  const { totalSal, expectedNet, target } = inp;
+  const { totalSal, adjustments, expectedNet, target, matchesNetSocial } = inp;
 
   const findings: Finding[] = [];
 
   if (target != null) {
     const tol = Math.max(1, p.gross.value * 0.01);
-    if (!approxEqual(expectedNet, target, tol)) {
+    if (!approxEqual(expectedNet, target, tol) && !matchesNetSocial) {
       findings.push({
         id: 'net:brut-to-net',
         code: 'NET_INCOHERENT',
@@ -99,7 +107,7 @@ export function checkGrossToNet(ctx: AnalysisContext): Finding[] {
         title: 'Passage du brut au net à vérifier',
         detail:
           `Brut (${formatEuro(p.gross.value)}) moins le total des cotisations salariales lues ` +
-          `(${formatEuro(totalSal)}) donne ${formatEuro(expectedNet)}, alors que le net avant impôt ` +
+          `(${formatEuro(totalSal)})${adjustments ? `, avec les retenues et ajouts après cotisations (${formatEuro(adjustments)}),` : ''} donne ${formatEuro(expectedNet)}, alors que le net avant impôt ` +
           `du bulletin est ${formatEuro(target)}. ` +
           'Un écart modéré vient souvent d’une ligne de cotisation non lue par PayLumo. ' +
           whatToDo,
@@ -193,7 +201,9 @@ export function passedCoherenceChecks(ctx: AnalysisContext, findings: Finding[])
     out.push({
       id: 'ok:brut-net',
       title: 'Passage du brut au net cohérent',
-      detail: `Brut − cotisations salariales = ${formatEuro(net.expectedNet)}, en accord avec le net avant impôt du bulletin.`,
+      detail: approxEqual(net.expectedNet, net.target, Math.max(1, p.gross.value * 0.01))
+        ? `Brut − cotisations salariales${net.adjustments ? ' et retenues après cotisations' : ''} = ${formatEuro(net.expectedNet)}, en accord avec le net avant impôt du bulletin.`
+        : 'Brut − cotisations salariales retombe sur le montant net social du bulletin ; l’écart restant avec le net avant impôt vient de lignes placées après les cotisations.',
     });
   }
   if (

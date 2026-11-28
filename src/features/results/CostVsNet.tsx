@@ -2,7 +2,7 @@ import { formatEuro } from '@shared/lib/money';
 import { Card, SectionTitle } from '@/components/ui';
 import type { Payslip } from '@shared/parsing/model';
 import { costBreakdown } from './costBreakdown';
-import { COTIS_COLOR, NET_COLOR, PAT_COLOR } from './categoryViz';
+import { COTIS_COLOR, NET_COLOR, OTHER_COLOR, PAT_COLOR } from './categoryViz';
 import { Tile } from './Tile';
 
 /** Ce que coûte le poste à l'employeur, ce qui est retenu, ce qui arrive sur le compte. */
@@ -15,7 +15,10 @@ export function CostVsNet({ payslip }: { payslip: Payslip }) {
   // La part « nette » de la barre est le solde : la barre vaut toujours le coût total,
   // même quand des indemnités non soumises brouillent brut − cotisations = net.
   const bar = [
-    { label: 'Net versé', value: Math.max(0, b.cost - b.totalPat - retenues), color: NET_COLOR },
+    { label: 'Net versé', value: Math.max(0, b.cost - b.totalPat - retenues - b.otherDeductions), color: NET_COLOR },
+    ...(b.otherDeductions > 0
+      ? [{ label: 'Autres retenues', value: b.otherDeductions, color: OTHER_COLOR }]
+      : []),
     { label: 'Charges & impôts', value: retenues, color: COTIS_COLOR },
     { label: 'Charges patronales', value: b.totalPat, color: PAT_COLOR },
   ];

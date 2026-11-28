@@ -8,7 +8,7 @@
 
 import { matchCanonical } from '../data/taxonomy.js';
 import type { RawExtraction } from '../extraction.js';
-import { isNonMonetaryLabel, isSummaryOrHeaderLabel } from './summaryLabels.js';
+import { isNonMonetaryLabel, isSummaryOrHeaderLabel, normLabel } from './summaryLabels.js';
 import {
   valued,
   type ContribCategory,
@@ -20,6 +20,9 @@ import {
 } from './model.js';
 
 const C = 0.9;
+
+/** L'impôt, les totaux et les lignes « net… » ne sont pas des retenues après cotisations. */
+const NOT_A_NET_ADJUSTMENT = /prelevement a la source|impot sur le revenu|montant net social|^net\b|^total\b/;
 
 export function payslipFromRaw(raw: RawExtraction): Payslip {
   const statut = raw.employee.status as EmployeeStatus;
@@ -155,6 +158,7 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
     employerCost: raw.employerCost != null ? valued(raw.employerCost, C) : undefined,
     csgCrds,
     adjustments: [],
+    netAdjustments: raw.netAdjustments.filter((a) => !NOT_A_NET_ADJUSTMENT.test(normLabel(a.label))),
     netImposable: raw.netTaxable != null ? valued(raw.netTaxable, C) : undefined,
     netSocial: raw.netSocial != null ? valued(raw.netSocial, C) : undefined,
     pas:

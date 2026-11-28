@@ -10,7 +10,18 @@ export interface CostBreakdown {
   totalSal: number;
   /** prélèvement à la source. */
   pas: number;
+  /** retenues après cotisations (titres-restaurant, acompte…), 0 s'il n'y en a pas. */
+  otherDeductions: number;
   netPaye: number;
+}
+
+/** Solde des retenues après cotisations ; 0 si les ajouts (remboursements) l'emportent. */
+export function netDeductions(payslip: Payslip): { amount: number; labels: string[] } {
+  const items = payslip.netAdjustments ?? [];
+  const sum = roundCents(items.reduce((s, a) => s + a.amount, 0));
+  return sum < 0
+    ? { amount: -sum, labels: items.filter((a) => a.amount < 0).map((a) => a.label) }
+    : { amount: 0, labels: [] };
 }
 
 /**
@@ -41,7 +52,8 @@ export function costBreakdown(payslip: Payslip): CostBreakdown | null {
       payslip.contributions.reduce((s, c) => s + Math.abs(c.employee?.amount?.value ?? 0), 0),
     );
   const pas = payslip.pas?.amount?.value ?? 0;
-  const netPaye = payslip.netAPayer.value || roundCents(gross - totalSal - pas);
+  const otherDeductions = netDeductions(payslip).amount;
+  const netPaye = payslip.netAPayer.value || roundCents(gross - totalSal - pas - otherDeductions);
 
-  return { gross, cost, totalPat, totalSal, pas, netPaye };
+  return { gross, cost, totalPat, totalSal, pas, otherDeductions, netPaye };
 }

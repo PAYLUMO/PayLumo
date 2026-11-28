@@ -165,6 +165,8 @@ export interface Payslip {
   /** Réintégrations / réductions (réduction générale, exo heures supp…). */
   adjustments: { label: string; amount: Valued<number> }[];
 
+  /** retenues (négatives) et ajouts après cotisations : titres-restaurant, acompte… */
+  netAdjustments?: { label: string; amount: number }[];
   netImposable?: Valued<number>;
   netSocial?: Valued<number>;
   pas?: PrelevementSource;

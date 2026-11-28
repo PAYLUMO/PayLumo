@@ -5,6 +5,8 @@ export type Severity = 'erreur' | 'avertissement' | 'info';
 
 export type FindingCode =
   | 'TAUX_INCORRECT'
+  /** taux supérieur au standard, plausible et légal (retraite complémentaire contractuelle) : simple remarque. */
+  | 'TAUX_SUPERIEUR'
   | 'ASSIETTE_SUSPECTE'
   | 'CALCUL_INCOHERENT'
   | 'COTISATION_MANQUANTE'

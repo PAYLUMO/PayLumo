@@ -11,6 +11,12 @@ import { taxonomyByCode } from '../../data/taxonomy.js';
 import type { ContributionLine } from '../../parsing/model.js';
 import type { Finding, PassedCheck } from '../findings.js';
 import { expectedBase, isExpected, resolveRate, type AnalysisContext } from '../context.js';
+import {
+  COMPLEMENTARY_CODES,
+  RETIREMENT_BASE_CODES,
+  effectiveEmployerRate,
+  sharedRetirementBase,
+} from './retirement.js';
 
 const MIN_CONF = 0.55;
 
@@ -57,10 +63,37 @@ function lineBase(line: ContributionLine, ref: RateRef, ctx: AnalysisContext): n
   return expectedBase(ref.assiette, ctx);
 }
 
+/**
+ * Tolérance sur base × taux = montant. Un taux affiché à 2 décimales est arrondi
+ * (APEC : 0,024 % imprimé « 0,02 ») : l'écart peut atteindre 0,005 point de la base.
+ */
+function calcTolerance(theoretical: number, base: number, rate: number): number {
+  const twoDecimals = Math.abs(rate * 100 - Math.round(rate * 100)) < 1e-6;
+  const display = twoDecimals ? Math.abs(base) * 0.00005 + 0.01 : 0;
+  return Math.max(0.05, theoretical * 0.01, display);
+}
+
+/**
+ * Taux patronal de retraite complémentaire au-dessus du standard : jamais un
+ * problème pour le salarié, et ce n'est pas non plus un taux « conforme ».
+ */
+function isHigherComplementaryEmployer(
+  code: string,
+  side: 'employee' | 'employer',
+  found: number | undefined,
+  expected: number | null,
+  tol: number,
+): boolean {
+  return side === 'employer' && COMPLEMENTARY_CODES.has(code) && found != null && expected != null && found > expected + tol;
+}
+
 /** Écarts de taux et de calcul, ligne par ligne. */
 export function checkRateLines(ctx: AnalysisContext): Finding[] {
   const findings: Finding[] = [];
   const { contributions } = ctx.payslip;
+  const retirementBase = sharedRetirementBase(ctx);
+  let retirementBaseReported = false;
+  const hasAgsLine = contributions.some((c) => c.canonical === 'AGS');
 
   for (const line of contributions) {
     if (!line.canonical) continue;
@@ -80,8 +113,35 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
       // 1) Écart de taux — seulement si le bulletin est de l'année du référentiel
       if (isRateComparable(ctx, part, spec, expected) && expected != null && foundRate != null) {
         const isMin = spec?.kind === 'min';
-        const off = isMin ? foundRate < expected - tol : !approxEqual(foundRate, expected, tol);
-        if (off) {
+        // sur le bulletin clarifié, l'AGS (0,25 %) est souvent fondue dans la ligne chômage
+        const mergedAgs =
+          line.canonical === 'ASSURANCE_CHOMAGE' && side === 'employer' && !hasAgsLine &&
+          approxEqual(foundRate, expected + 0.25, tol);
+        const off =
+          !mergedAgs && (isMin ? foundRate < expected - tol : !approxEqual(foundRate, expected, tol));
+        if (off && isHigherComplementaryEmployer(line.canonical, side, foundRate, expected, tol)) {
+          // rien à signaler au salarié
+        } else if (off && side === 'employee' && COMPLEMENTARY_CODES.has(line.canonical) && foundRate > expected) {
+          const employerRate = effectiveEmployerRate(line, base);
+          const employerStandard = resolveRate(ref.employer, ctx);
+          const bothHigher =
+            employerRate != null && employerStandard != null && employerRate > employerStandard + 0.05;
+          findings.push({
+            id: `taux:${line.canonical}:${side}`,
+            // les deux parts au-dessus du standard : signe d'un taux contractuel plus élevé
+            code: bothHigher ? 'TAUX_SUPERIEUR' : 'TAUX_INCORRECT',
+            severity: bothHigher ? 'info' : 'avertissement',
+            scope: ref.category,
+            canonical: line.canonical,
+            lineLabel: label,
+            title: `${bothHigher ? 'Taux supérieur au taux standard' : 'Taux salarial au-dessus du standard'} — ${label}`,
+            detail: bothHigher
+              ? `Votre part (${formatPercent(foundRate)}) et celle de l’employeur (${formatPercent(roundCents(employerRate!))}) dépassent les taux standard Agirc-Arrco (${formatPercent(expected)} et ${formatPercent(employerStandard!)}). Certaines entreprises ou branches appliquent légalement un taux plus élevé : ce n’est pas signalé comme une anomalie. Votre service paie peut vous préciser sur quel accord il repose.`
+              : 'Votre taux dépasse le taux standard Agirc-Arrco. Un accord peut prévoir un taux ou une répartition différente entre employeur et salarié ; aucun montant n’est donc calculé. À faire préciser par votre gestionnaire de paie.',
+            expected: formatPercent(expected),
+            found: formatPercent(foundRate),
+          });
+        } else if (off) {
           const impact =
             side === 'employee' && base != null
               ? roundCents(((foundRate - expected) / 100) * base)
@@ -115,8 +175,7 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
         // `amount` est toujours une magnitude positive (voir fromRaw.ts/extract.ts) ;
         // `base` peut être négative (régularisation) — on compare donc en valeur absolue.
         const theoretical = Math.abs(roundCents((base * foundRate) / 100));
-        const tolEur = Math.max(0.05, theoretical * 0.01);
-        if (!approxEqual(amount, theoretical, tolEur)) {
+        if (!approxEqual(amount, theoretical, calcTolerance(theoretical, base, foundRate))) {
           findings.push({
             id: `calc:${line.canonical}:${side}`,
             code: 'CALCUL_INCOHERENT',
@@ -144,20 +203,47 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
       const exp = expectedBase(ref.assiette, ctx);
       if (exp != null && exp > 0 && ref.assiette !== 'csg') {
         const tolEur = Math.max(1, exp * 0.02);
-        if (!approxEqual(line.base.value, exp, tolEur)) {
+        if (!approxEqual(line.base.value, exp, tolEur) && retirementBase?.explains(line)) {
+          if (!retirementBaseReported) {
+            retirementBaseReported = true;
+            findings.push({
+              id: 'assiette:retraite',
+              code: 'ASSIETTE_SUSPECTE',
+              severity: 'info',
+              scope: 'RETRAITE',
+              title: 'Retraite complémentaire : base de calcul supérieure au brut du mois',
+              detail:
+                `Ces cotisations portent sur ${formatEuro(retirementBase.total)}, alors que le brut du mois est de ${formatEuro(ctx.gross)}. ` +
+                'Les lignes sont cohérentes entre elles. C’est courant dans le BTP, quand l’employeur cotise aussi sur les congés payés versés par la caisse de congés payés, ou lors d’une régularisation. ' +
+                'Votre service paie peut vous le confirmer.',
+              found: formatEuro(retirementBase.total),
+            });
+          }
+        } else if (!approxEqual(line.base.value, exp, tolEur)) {
+          // Au-dessus du brut mais sous le plafond : rattrapage progressif du plafond.
+          // Impossible en janvier (rien à reprendre). Les lignes de retraite
+          // complémentaire en sont exclues : elles ne sont expliquées que si elles
+          // concordent entre elles (voir `sharedRetirementBase`).
+          const ceilingCatchUp =
+            ref.assiette === 'tranche_1' &&
+            !RETIREMENT_BASE_CODES.has(line.canonical) &&
+            ctx.payslip.period.value.month > 1 &&
+            line.base.value > exp &&
+            line.base.value <= ctx.pmss + 1;
           findings.push({
             id: `assiette:${line.canonical}`,
             code: 'ASSIETTE_SUSPECTE',
-            severity: 'avertissement',
+            severity: ceilingCatchUp ? 'info' : 'avertissement',
             scope: ref.category,
             canonical: line.canonical,
             lineLabel: label,
-            title: `Base de cotisation inattendue — ${label}`,
-            detail:
-              `La base attendue pour « ${label} » est ${formatEuro(exp)} ` +
-              `(${assietteLabel(ref.assiette)}), or le bulletin indique ${formatEuro(line.base.value)}. ` +
-              'Une base différente peut être normale (proratisation, régularisation) mais mérite vérification. ' +
-              whatToDo(),
+            title: `${ceilingCatchUp ? 'Base plafonnée supérieure au brut du mois' : 'Base de cotisation inattendue'} — ${label}`,
+            detail: ceilingCatchUp
+              ? `La base (${formatEuro(line.base.value)}) dépasse le brut du mois (${formatEuro(exp)}) sans dépasser le plafond. C’est en général le rattrapage progressif du plafond de la Sécurité sociale, calculé sur l’année : après un mois plafonné, une partie est reprise plus tard.`
+              : `La base attendue pour « ${label} » est ${formatEuro(exp)} ` +
+                `(${assietteLabel(ref.assiette)}), or le bulletin indique ${formatEuro(line.base.value)}. ` +
+                'Une base différente peut être normale (proratisation, régularisation) mais mérite vérification. ' +
+                whatToDo(),
             expected: formatEuro(exp),
             found: formatEuro(line.base.value),
           });
@@ -167,6 +253,19 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
   }
 
   return findings;
+}
+
+/**
+ * Faut-il signaler l'absence de cette cotisation au salarié ? Seulement si elle a
+ * une part salariale, ou s'il s'agit de la prévoyance des cadres (un droit pour
+ * lui). Les contributions purement patronales (allocations familiales, AGS,
+ * CSA, FNAL…) sont légalement regroupées sur le bulletin clarifié sous « Autres
+ * contributions dues par l'employeur » : leur absence en détail est normale.
+ */
+function concernsEmployee(ref: RateRef): boolean {
+  if (ref.code === 'PREVOYANCE_CADRE') return true;
+  const own = ref.employee;
+  return own != null && !(own.kind === 'fixed' && own.rate === 0);
 }
 
 /** Cotisations obligatoires absentes du bulletin. */
@@ -186,6 +285,9 @@ export function checkMissing(ctx: AnalysisContext): Finding[] {
   for (const ref of RATES_2026) {
     if (!isExpected(ref, ctx)) continue;
     if (present.has(ref.code)) continue;
+    if (!concernsEmployee(ref)) continue;
+    // la prévoyance des cadres est souvent libellée « incapacité, invalidité, décès »
+    if (ref.code === 'PREVOYANCE_CADRE' && present.has('PREVOYANCE')) continue;
     // CSG non déd. / CRDS peuvent être fusionnées
     if (
       (ref.code === 'CSG_NON_DEDUCTIBLE' || ref.code === 'CRDS') &&
@@ -239,7 +341,8 @@ export function checkUnknownLines(ctx: AnalysisContext): Finding[] {
  * régularisation partage le canonique de la ligne principale : on compte des clés
  * (comme les ids des constats, dédupliqués), pas des lignes.
  */
-function checkedKeys(ctx: AnalysisContext): { rates: Set<string>; calcs: Set<string> } {
+function checkedKeys(ctx: AnalysisContext): { rates: Set<string>; calcs: Set<string>; skipped: number } {
+  let skipped = 0;
   const rates = new Set<string>();
   const calcs = new Set<string>();
   for (const line of ctx.payslip.contributions) {
@@ -251,16 +354,22 @@ function checkedKeys(ctx: AnalysisContext): { rates: Set<string>; calcs: Set<str
       if (!part) continue;
       const spec = ref[side];
       const key = `${line.canonical}:${side}`;
-      if (isRateComparable(ctx, part, spec, resolveRate(spec, ctx))) rates.add(key);
+      const expected = resolveRate(spec, ctx);
+      const tol = ref.tolerancePoints ?? DEFAULT_RATE_TOLERANCE_POINTS;
+      if (isRateComparable(ctx, part, spec, expected)) {
+        // au-dessus du standard : ni une anomalie, ni un taux « conforme »
+        if (isHigherComplementaryEmployer(line.canonical, side, part.rate?.value, expected, tol)) skipped++;
+        else rates.add(key);
+      }
       if (isCalcCheckable(part, lineBase(line, ref, ctx))) calcs.add(key);
     }
   }
-  return { rates, calcs };
+  return { rates, calcs, skipped };
 }
 
 /** Taux et calculs base × taux : ce qui a été vérifié sans écart. */
 export function passedRateChecks(ctx: AnalysisContext, findings: Finding[]): PassedCheck[] {
-  const { rates, calcs } = checkedKeys(ctx);
+  const { rates, calcs, skipped } = checkedKeys(ctx);
   const off = (prefix: string) =>
     new Set(findings.filter((f) => f.id.startsWith(`${prefix}:`)).map((f) => f.id.slice(prefix.length + 1)));
   const out: PassedCheck[] = [];
@@ -271,9 +380,9 @@ export function passedRateChecks(ctx: AnalysisContext, findings: Finding[]): Pas
     out.push({
       id: 'ok:taux',
       title:
-        offRates.size === 0
+        offRates.size === 0 && skipped === 0
           ? `Taux de cotisations conformes au barème ${ctx.referenceYear}`
-          : `${okRates} autre${okRates > 1 ? 's' : ''} taux conforme${okRates > 1 ? 's' : ''} au barème ${ctx.referenceYear}`,
+          : `${okRates} ${offRates.size > 0 ? `autre${okRates > 1 ? 's' : ''} ` : ''}taux conforme${okRates > 1 ? 's' : ''} au barème ${ctx.referenceYear}`,
       detail: `${okRates} taux lus sur le bulletin comparés au barème légal, sans écart.`,
     });
   }
