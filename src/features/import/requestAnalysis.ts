@@ -16,6 +16,7 @@ export type AnalyzeOutcome =
   | { kind: 'ok'; analysis: StoredAnalysis }
   | { kind: 'bad_code'; message: string }
   | { kind: 'retry'; message: string }
+  | { kind: 'busy'; message: string }
   | { kind: 'unreadable'; message: string }
   | { kind: 'error'; message: string };
 
@@ -86,6 +87,8 @@ export async function requestAnalysis(
       return { kind: 'bad_code', message: 'Code d’accès incorrect.' };
     case 'retry':
       return { kind: 'retry', message: 'La lecture a échoué temporairement. Réessayez.' };
+    case 'busy':
+      return { kind: 'busy', message: 'Beaucoup de demandes en ce moment. Réessayez dans quelques minutes.' };
     case 'unreadable':
       return {
         kind: 'unreadable',

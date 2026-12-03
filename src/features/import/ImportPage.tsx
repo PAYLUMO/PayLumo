@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
@@ -28,6 +28,7 @@ import { loadDocument, type LoadedDoc } from './docText';
 import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
 import { requestAnalysis } from './requestAnalysis';
+import { waitInLine } from './waitInLine';
 
 const CODE_KEY = 'paylumo.accessCode';
 const CONVENTION_KEY = 'paylumo.convention';
@@ -76,6 +77,15 @@ export function ImportPage() {
     singleOfferFromParam(params.get('offre')),
   );
   const { setCurrent } = useAnalysisStore();
+  /** secondes avant le prochain essai quand le service est saturé, sinon null. */
+  const [queued, setQueued] = useState<number | null>(null);
+  const leftQueue = useRef(false);
+  useEffect(() => {
+    leftQueue.current = false;
+    return () => {
+      leftQueue.current = true;
+    };
+  }, []);
 
   const pickDoc = useCallback(async (kind: DocSource, file: File) => {
     setDocLoading(kind);
@@ -130,7 +140,12 @@ export function ImportPage() {
         offer,
         [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d)),
       );
-      const outcome = await requestAnalysis(code.trim(), toSend, convention || null, toAttach);
+      leftQueue.current = false;
+      const outcome = await waitInLine(
+        () => requestAnalysis(code.trim(), toSend, convention || null, toAttach),
+        { onWait: setQueued, cancelled: () => leftQueue.current },
+      );
+      setQueued(null);
       if (outcome.kind === 'ok') {
         try {
           sessionStorage.setItem(CODE_KEY, code.trim());
@@ -436,13 +451,25 @@ export function ImportPage() {
         <Card className="flex flex-col items-center gap-2 py-10 text-center">
           <Loader2 className="animate-spin text-brand-600 dark:text-brand-400" size={22} />
           <span className="font-semibold">
-            {phase.s === 'redacting'
+            {queued !== null
+              ? 'File d’attente : beaucoup de demandes en ce moment'
+              : phase.s === 'redacting'
               ? 'Préparation du fichier (masquage des données personnelles)…'
               : attached.length > 0
                 ? 'Lecture et analyse du bulletin et des documents…'
                 : 'Lecture et analyse du bulletin…'}
           </span>
-          {phase.s === 'analyzing' && (
+          {queued !== null && (
+            <>
+              <span role="status" className="text-xs text-muted">
+                Nouvel essai automatique dans {queued} s.
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => (leftQueue.current = true)}>
+                Quitter la file
+              </Button>
+            </>
+          )}
+          {queued === null && phase.s === 'analyzing' && (
             <span className="text-xs text-muted">
               {phase.masked ? `Masqué avant l’envoi : ${phase.masked}. ` : ''}
               {attached.length > 0

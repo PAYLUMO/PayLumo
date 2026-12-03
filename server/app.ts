@@ -14,7 +14,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { keyStatus, modelName } from './claude.js';
-import { runAnalysis, TransientError, UnreadableError } from './analyze.js';
+import { runAnalysis, BusyError, TransientError, UnreadableError } from './analyze.js';
 import { findConventionByLabel } from '../shared/data/conventions.js';
 import { MAX_DOC_CHARS, type ReviewDocument } from '../shared/analysis/documentReview.js';
 import type { DocSource } from '../shared/extraction.js';
@@ -143,6 +143,10 @@ app.post('/api/analyze', async (c) => {
     });
     return c.json(analysis);
   } catch (err) {
+    if (err instanceof BusyError) {
+      console.error('[analyze] saturé:', err.message);
+      return c.json({ error: 'busy' }, 503);
+    }
     if (err instanceof TransientError) {
       console.error('[analyze] transitoire:', err.message);
       return c.json({ error: 'retry' }, 502);

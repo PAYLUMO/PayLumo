@@ -5,8 +5,9 @@ const runAnalysis = vi.fn();
 
 class UnreadableError extends Error {}
 class TransientError extends Error {}
+class BusyError extends Error {}
 
-vi.mock('../../server/analyze.js', () => ({ runAnalysis, UnreadableError, TransientError }));
+vi.mock('../../server/analyze.js', () => ({ runAnalysis, UnreadableError, TransientError, BusyError }));
 
 const { default: app } = await import('../../server/app.js');
 const { MAX_DOC_CHARS } = await import('../../shared/analysis/documentReview.js');
@@ -76,6 +77,13 @@ describe('POST /api/analyze', () => {
     const res = await analyze({ code: CODE, pdf: PDF_B64 });
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'retry' });
+  });
+
+  it('service saturé → 503 busy (le navigateur patientera)', async () => {
+    runAnalysis.mockRejectedValue(new BusyError('529'));
+    const res = await analyze({ code: CODE, pdf: PDF_B64 });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'busy' });
   });
 
   it('PDF non fourni → 400', async () => {

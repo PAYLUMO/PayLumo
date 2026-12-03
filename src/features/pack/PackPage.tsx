@@ -12,6 +12,7 @@ import { LaunchWarning } from '@/features/import/LaunchWarning';
 import { loadDocument, type LoadedDoc } from '@/features/import/docText';
 import { precheckPdf } from '@/features/import/precheck';
 import { requestAnalysis } from '@/features/import/requestAnalysis';
+import { waitInLine } from '@/features/import/waitInLine';
 import { runPack, type PackItem, type PackStop } from './runPack';
 import { lastPackIds, packReportPath, rememberPack } from './packStorage';
 
@@ -63,6 +64,14 @@ function StatusLine({ item }: { item: PackItem }) {
 export function PackPage() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const [queued, setQueued] = useState<number | null>(null);
+  const leftPage = useRef(false);
+  useEffect(() => {
+    leftPage.current = false;
+    return () => {
+      leftPage.current = true;
+    };
+  }, []);
   const [items, setItems] = useState<PackItem[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [checking, setChecking] = useState(false);
@@ -139,11 +148,16 @@ export function PackPage() {
       items,
       {
         redact: async (file) => (await redactSensitive(file)).file,
-        analyze: (file) => requestAnalysis(code.trim(), file, null, attached, { cacheDocuments: true }),
+        analyze: (file) =>
+          waitInLine(
+            () => requestAnalysis(code.trim(), file, null, attached, { cacheDocuments: true }),
+            { onWait: setQueued, cancelled: () => leftPage.current },
+          ),
         save: saveAnalysis,
       },
       setItems,
     );
+    setQueued(null);
     setRunning(false);
     setStopped(result.stopped);
 
@@ -189,6 +203,12 @@ export function PackPage() {
 
       <Card>
         <SectionTitle hint={`${items.length} / ${MAX_PACK_BULLETINS}`}>Vos bulletins</SectionTitle>
+        {queued !== null && (
+          <p role="status" className="mb-3 rounded-xl surface-2 p-3 text-sm">
+            File d’attente : beaucoup de demandes en ce moment. Nouvel essai automatique dans {queued} s.
+            Gardez cette page ouverte.
+          </p>
+        )}
 
         {items.length > 0 && (
           <ul className="mb-3 divide-y divide-[rgb(var(--border))]">

@@ -21,6 +21,10 @@ function anthropic(): Anthropic {
 
 export class ClaudeRefusalError extends Error {}
 export class ClaudeUnusableError extends Error {}
+/** Service d'IA saturé (trop de demandes) : réessayer plus tard a un sens. */
+export class ClaudeBusyError extends Error {}
+
+const BUSY_STATUS = new Set([429, 503, 529]);
 
 const SYSTEM = `Tu es un lecteur de bulletins de paie français. Ta seule tâche : transcrire fidèlement les valeurs présentes sur le document. Tu ne calcules rien, tu ne déduis aucun montant manquant.
 
@@ -75,7 +79,9 @@ export async function extractWithClaude(pdfBase64: string): Promise<RawExtractio
       ],
     });
   } catch (err) {
-    throw new ClaudeUnusableError((err as Error).message);
+    const { status, message } = err as { status?: number; message: string };
+    if (status != null && BUSY_STATUS.has(status)) throw new ClaudeBusyError(message);
+    throw new ClaudeUnusableError(message);
   }
   logUsage('lecture', msg.usage);
 

@@ -7,6 +7,7 @@
 import {
   extractWithClaude,
   reviewWithDocuments,
+  ClaudeBusyError,
   ClaudeRefusalError,
   ClaudeUnusableError,
 } from './claude.js';
@@ -24,6 +25,8 @@ import { MONTH_NAMES } from '../shared/lib/dates.js';
 export class UnreadableError extends Error {}
 /** Erreur transitoire (réessai possible). */
 export class TransientError extends Error {}
+/** Trop de monde : le navigateur patiente puis relance. */
+export class BusyError extends Error {}
 
 function makeId(): string {
   return `a_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -119,6 +122,8 @@ async function readAndAnalyze(
       // l'IA affirme que ce n'est pas un bulletin — tenter quand même le local
       return await tryLocalOrFail(pdfBytes, fileName, conventionLabel);
     }
+    // saturation : surtout pas de repli sur la lecture locale, moins fiable
+    if (err instanceof ClaudeBusyError) throw new BusyError(err.message);
     if (err instanceof ClaudeRefusalError) {
       return await tryLocalOrFail(pdfBytes, fileName, conventionLabel);
     }
