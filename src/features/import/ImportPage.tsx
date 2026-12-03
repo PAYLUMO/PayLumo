@@ -484,7 +484,7 @@ export function ImportPage() {
             <span className="text-xs text-muted">
               {phase.masked ? `Masqué avant l’envoi : ${phase.masked}. ` : ''}
               {attached.length > 0
-                ? 'Cela prend généralement 20 à 40 secondes.'
+                ? 'Souvent moins d’une minute ; avec de longs documents, jusqu’à 5 minutes.'
                 : 'Cela prend généralement une vingtaine de secondes.'}
             </span>
           )}

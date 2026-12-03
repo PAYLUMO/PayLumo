@@ -16,6 +16,6 @@ export const config = {
 // fin d'un appel qui aurait pourtant réussi. Plafonné par le plan Vercel
 // utilisé (à vérifier sur vercel.com/docs/functions/limitations) — la valeur
 // demandée est simplement ramenée à ce plafond si elle le dépasse.
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export default handle(app);

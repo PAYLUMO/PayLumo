@@ -149,7 +149,8 @@ function logUsage(step: 'lecture' | 'relecture', usage: Anthropic.Usage): void {
   );
 }
 
-const REVIEW_TIMEOUT_MS = 52_000;
+// sous le plafond de la fonction (300 s, voir api/) pour toujours livrer l’analyse de base
+const REVIEW_TIMEOUT_MS = 270_000;
 
 /**
  * Seconde lecture : le bulletin confronté à la convention / l'accord fournis.
