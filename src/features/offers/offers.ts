@@ -8,19 +8,15 @@
  * PDF est joint : l'application ne va pas chercher le texte elle-même.
  */
 
-import { MAX_PACK_BULLETINS } from '@shared/analysis/annualReport';
-
-export type OfferId = 'essentiel' | 'complet' | 'pack';
-/** Les offres qui portent sur un seul bulletin (le pack a sa propre page). */
-export type SingleOfferId = Exclude<OfferId, 'pack'>;
+export type OfferId = 'essentiel' | 'complet';
 
 /** Offre demandée par l'adresse (`/analyser?offre=complet`), sinon aucune. */
-export function singleOfferFromParam(value: string | null): SingleOfferId | null {
+export function singleOfferFromParam(value: string | null): OfferId | null {
   return value === 'essentiel' || value === 'complet' ? value : null;
 }
 
 /** Seul le Complet compare le bulletin aux textes joints. */
-export function documentsForOffer<T>(offer: SingleOfferId | null, documents: T[]): T[] {
+export function documentsForOffer<T>(offer: OfferId | null, documents: T[]): T[] {
   return offer === 'complet' ? documents : [];
 }
 
@@ -70,20 +66,6 @@ export const OFFERS: Record<OfferId, Offer> = {
     cta: { label: 'Analyser avec ma convention', to: '/analyser?offre=complet' },
     recommended: true,
   },
-  pack: {
-    id: 'pack',
-    name: 'Pack annuel',
-    price: 19.99,
-    unit: `jusqu’à ${MAX_PACK_BULLETINS} bulletins`,
-    pitch: 'Repérer ce qui revient d’un mois à l’autre.',
-    features: [
-      'Chaque bulletin analysé, avec votre convention et votre accord si vous les joignez',
-      'Les écarts qui se répètent sur plusieurs mois',
-      'L’évolution de votre salaire, mois par mois',
-      'Le cumul des écarts chiffrés, à vérifier : ce n’est pas un montant dû',
-    ],
-    cta: { label: 'Préparer mon pack', to: '/pack-annuel' },
-  },
 };
 
-export const OFFER_LIST: Offer[] = [OFFERS.essentiel, OFFERS.complet, OFFERS.pack];
+export const OFFER_LIST: Offer[] = [OFFERS.essentiel, OFFERS.complet];

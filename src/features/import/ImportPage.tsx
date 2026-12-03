@@ -20,7 +20,7 @@ import {
   documentsForOffer,
   OFFERS,
   singleOfferFromParam,
-  type SingleOfferId,
+  type OfferId,
 } from '@/features/offers/offers';
 import { DocumentSlot } from './DocumentSlot';
 import { LaunchWarning } from './LaunchWarning';
@@ -73,7 +73,7 @@ export function ImportPage() {
   const [accepted, setAccepted] = useState(false);
   const [params] = useSearchParams();
   // aucune offre cochée d'avance : seule celle choisie sur l'accueil est reprise
-  const [offer, setOffer] = useState<SingleOfferId | null>(() =>
+  const [offer, setOffer] = useState<OfferId | null>(() =>
     singleOfferFromParam(params.get('offre')),
   );
   const { setCurrent } = useAnalysisStore();

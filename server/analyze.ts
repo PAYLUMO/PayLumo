@@ -66,11 +66,10 @@ async function readLocal(pdfBytes: Uint8Array): Promise<Payslip> {
 async function runReview(
   pdfBase64: string,
   docs: ReviewDocument[],
-  cacheDocuments: boolean,
 ): Promise<DocumentReviewResult> {
   const documents = docs.map(({ kind, fileName, truncated }) => ({ kind, fileName, truncated }));
   try {
-    const raw = await reviewWithDocuments(pdfBase64, docs, { cacheDocuments });
+    const raw = await reviewWithDocuments(pdfBase64, docs);
     const { observations, discarded } = sanitizeReview(raw, docs);
     return { status: 'ok', documents, observations, discarded };
   } catch (err) {
@@ -90,11 +89,10 @@ export async function runAnalysis(
   fileName: string,
   conventionLabel?: string | null,
   documents: ReviewDocument[] = [],
-  { cacheDocuments = false }: { cacheDocuments?: boolean } = {},
 ): Promise<StoredAnalysis> {
   // La relecture part en parallèle de la lecture du bulletin : le délai total
   // reste celui de la plus lente, pas la somme.
-  const review = documents.length > 0 ? runReview(pdfBase64, documents, cacheDocuments) : null;
+  const review = documents.length > 0 ? runReview(pdfBase64, documents) : null;
   const stored = await readAndAnalyze(pdfBase64, fileName, conventionLabel);
   if (review) stored.documentReview = await review;
   return stored;

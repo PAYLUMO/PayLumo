@@ -1,24 +1,23 @@
-import { Link } from 'react-router-dom';
-import { ArrowRight, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { formatEuro } from '@shared/lib/money';
 import { Badge, Card, cx } from '@/components/ui';
-import { OFFERS, PAYMENT_NOTICE, type SingleOfferId } from './offers';
+import { OFFERS, PAYMENT_NOTICE, type OfferId } from './offers';
 
 const BOX = 'flex flex-col gap-1 rounded-xl border p-3';
 
-/** Choix de l'offre sur la page d'import. Le pack ouvre sa propre page. */
+/** Choix de l'offre sur la page d'import. */
 export function OfferPicker({
   value,
   onChange,
 }: {
-  value: SingleOfferId | null;
-  onChange: (offer: SingleOfferId) => void;
+  value: OfferId | null;
+  onChange: (offer: OfferId) => void;
 }) {
   return (
     <Card className="space-y-3">
       <fieldset>
         <legend className="text-base font-bold">Choisissez votre offre</legend>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {(['essentiel', 'complet'] as const).map((id) => {
             const o = OFFERS[id];
             const selected = value === id;
@@ -61,15 +60,6 @@ export function OfferPicker({
               </label>
             );
           })}
-          <Link to={OFFERS.pack.cta.to} className={cx(BOX, 'border-[rgb(var(--border))] hover:surface-2')}>
-            <span className="flex items-center gap-2">
-              <span className="font-semibold">{OFFERS.pack.name}</span>
-              <span className="ml-auto font-extrabold tabular-nums sm:hidden">{formatEuro(OFFERS.pack.price)}</span>
-              <ArrowRight size={16} className="text-muted sm:ml-auto" aria-hidden="true" />
-            </span>
-            <span className="hidden text-lg font-extrabold tabular-nums sm:block">{formatEuro(OFFERS.pack.price)}</span>
-            <span className="text-xs text-muted">Plusieurs mois : {OFFERS.pack.unit}.</span>
-          </Link>
         </div>
       </fieldset>
       <p className="flex items-start gap-2 text-xs text-muted">

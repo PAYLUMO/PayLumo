@@ -6,14 +6,12 @@ import {
   PAYMENT_NOTICE,
   singleOfferFromParam,
 } from '@/features/offers/offers';
-import { MAX_PACK_BULLETINS } from '@shared/analysis/annualReport';
 
 describe('offres annoncées', () => {
   it('les prix décidés', () => {
     expect(OFFER_LIST.map((o) => [o.id, o.price])).toEqual([
       ['essentiel', 1.99],
       ['complet', 4.99],
-      ['pack', 19.99],
     ]);
   });
 
@@ -21,13 +19,8 @@ describe('offres annoncées', () => {
     expect(OFFER_LIST.filter((o) => o.recommended).map((o) => o.id)).toEqual(['complet']);
   });
 
-  it('chaque offre garde une raison d’être : le pack reste plus cher qu’un bulletin Complet', () => {
+  it('le Complet est plus cher que l’Essentiel', () => {
     expect(OFFERS.essentiel.price).toBeLessThan(OFFERS.complet.price);
-    expect(OFFERS.complet.price).toBeLessThan(OFFERS.pack.price);
-  });
-
-  it('le pack annonce la même limite que celle que l’application applique', () => {
-    expect(OFFERS.pack.unit).toContain(String(MAX_PACK_BULLETINS));
   });
 
   it('tant qu’il n’y a pas de paiement, le dire clairement', () => {
@@ -56,9 +49,8 @@ describe('offres annoncées', () => {
 
   it('aucune promesse que l’application ne tient pas', () => {
     const text = OFFER_LIST.flatMap((o) => [o.pitch, ...o.features]).join(' ');
-    // la convention n'est pas récupérée toute seule, et le cumul n'est pas un « dû »
+    // la convention n'est pas récupérée toute seule
     expect(text).not.toMatch(/automatique/i);
-    expect(text).not.toMatch(/total (potentiellement )?dû/i);
     // formule jugée mauvaise : on nomme la convention et l'accord
     expect(text).not.toMatch(/vos textes/i);
     expect(OFFERS.complet.features.join(' ')).toMatch(/PDF de votre convention/);

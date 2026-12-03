@@ -1,18 +1,14 @@
-import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
-/** Avertissement obligatoire avant tout lancement d'analyse (à l'unité ou en pack). */
+/** Avertissement obligatoire avant tout lancement d'analyse. */
 export function LaunchWarning({
   accepted,
   onChange,
   disabled,
-  extra,
 }: {
   accepted: boolean;
   onChange: (accepted: boolean) => void;
   disabled?: boolean;
-  /** points propres à l'écran (ex. déroulement d'un pack). */
-  extra?: ReactNode;
 }) {
   return (
     <div
@@ -39,7 +35,6 @@ export function LaunchWarning({
           <strong>PDF natif uniquement</strong> — pas une photo ni un scan (Ctrl+F / ⌘F doit trouver
           du texte dans le fichier).
         </li>
-        {extra}
       </ul>
       <label className="flex cursor-pointer items-start gap-2 pt-1 text-sm font-medium">
         <input

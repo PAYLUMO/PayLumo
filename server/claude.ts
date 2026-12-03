@@ -126,29 +126,16 @@ function buildSourceBlocks(docs: ReviewDocument[]): string {
   return blocks.join('\n\n');
 }
 
-/**
- * Contenu du message de relecture. Pour un pack (plusieurs bulletins confrontés
- * aux MÊMES textes, l'un après l'autre), les textes passent en tête avec un point
- * de cache : le cache porte sur un préfixe identique, il faut donc que ce qui ne
- * change pas précède le bulletin, qui change à chaque appel. Les appels suivants
- * relisent alors les textes au tarif « cache » (environ un dixième).
- */
-function reviewContent(
-  bulletinPdfBase64: string,
-  docs: ReviewDocument[],
-  cacheDocuments: boolean,
-): Anthropic.ContentBlockParam[] {
-  const bulletin: Anthropic.ContentBlockParam = {
-    type: 'document',
-    source: { type: 'base64', media_type: 'application/pdf', data: bulletinPdfBase64 },
-  };
-  if (!cacheDocuments) {
-    return [bulletin, { type: 'text', text: `${buildSourceBlocks(docs)}\n\n${REVIEW_INSTRUCTION}` }];
-  }
+/** Contenu du message de relecture : le bulletin, puis les textes. */
+function reviewContent(bulletinPdfBase64: string, docs: ReviewDocument[]): Anthropic.ContentBlockParam[] {
   return [
-    { type: 'text', text: buildSourceBlocks(docs), cache_control: { type: 'ephemeral' } },
-    bulletin,
-    { type: 'text', text: REVIEW_INSTRUCTION },
+    {
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data: bulletinPdfBase64 },
+    },
+    { type: 'text', text: `${buildSourceBlocks(docs)}
+
+${REVIEW_INSTRUCTION}` },
   ];
 }
 
@@ -170,7 +157,6 @@ const REVIEW_TIMEOUT_MS = 40_000;
 export async function reviewWithDocuments(
   bulletinPdfBase64: string,
   docs: ReviewDocument[],
-  { cacheDocuments = false }: { cacheDocuments?: boolean } = {},
 ): Promise<DocObservation[]> {
   const msg = await anthropic().messages.parse(
     {
@@ -182,7 +168,7 @@ export async function reviewWithDocuments(
         format: zodOutputFormat(DocumentReviewRaw),
       },
       system: REVIEW_SYSTEM,
-      messages: [{ role: 'user', content: reviewContent(bulletinPdfBase64, docs, cacheDocuments) }],
+      messages: [{ role: 'user', content: reviewContent(bulletinPdfBase64, docs) }],
     },
     { timeout: REVIEW_TIMEOUT_MS, maxRetries: 0 },
   );
