@@ -61,6 +61,7 @@ export const OFFERS: Record<OfferId, Offer> = {
       'Tout l’Essentiel',
       'Comparaison avec le PDF de votre convention collective : minima, primes, 13ᵉ mois, majorations, selon ce qu’elle prévoit',
       'Accord d’entreprise facultatif : sans lui, la comparaison se fait avec la convention seule',
+      'Un autre document utile en option, par exemple le dernier barème des salaires',
       'Chaque constat cite le passage concerné',
     ],
     cta: { label: 'Analyser avec ma convention', to: '/analyser?offre=complet' },

@@ -3,8 +3,8 @@
  *
  * App Hono partagée par le dev local (`server/dev.ts`) et Vercel (`api/*.ts`).
  *   POST /api/analyze   { code, pdf, fileName, convention?, documents? } → StoredAnalysis
- *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 2 textes
- *   (convention collective, accord d'entreprise) déjà extraits côté navigateur.
+ *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 3 textes
+ *   (convention collective, accord d'entreprise, autre) déjà extraits côté navigateur.
  *
  * L'analyse est débloquée par un code d'accès (`PAYLUMO_ACCESS_CODE`) —
  * garde-fou temporaire le temps de la V1 (voir 2026-09-18 en mémoire projet).
@@ -61,13 +61,13 @@ function decodePdf(raw: unknown): { bytes: Buffer } | { error: string; status: 4
   return { bytes };
 }
 
-const DOC_KINDS = new Set<string>(['convention', 'accord']);
+const DOC_KINDS = new Set<string>(['convention', 'accord', 'autre']);
 const MIN_DOC_CHARS = 200;
 
 /** Documents complémentaires : au plus un par type, texte déjà extrait côté navigateur. */
 function parseDocuments(raw: unknown): ReviewDocument[] | { error: 'bad_documents' } {
   if (raw == null) return [];
-  if (!Array.isArray(raw) || raw.length > 2) return { error: 'bad_documents' };
+  if (!Array.isArray(raw) || raw.length > DOC_KINDS.size) return { error: 'bad_documents' };
   const seen = new Set<string>();
   const docs: ReviewDocument[] = [];
   for (const item of raw) {

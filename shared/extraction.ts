@@ -142,7 +142,7 @@ export const RawExtraction = z.object({
  * mot pour mot le texte source, et le serveur écarte toute citation introuvable
  * (voir `shared/analysis/documentReview.ts`).
  */
-export const DocSource = z.enum(['convention', 'accord']);
+export const DocSource = z.enum(['convention', 'accord', 'autre']);
 
 export const DocObservation = z.object({
   verdict: z.enum(['conforme', 'ecart', 'a_verifier']),

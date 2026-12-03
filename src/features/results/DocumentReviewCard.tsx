@@ -3,7 +3,7 @@ import { Badge, Card, SectionTitle } from '@/components/ui';
 import type { DocumentReviewResult } from '@shared/analysis/documentReview';
 import type { DocObservation } from '@shared/extraction';
 
-const SOURCE_LABEL = { convention: 'Convention collective', accord: 'Accord d’entreprise' } as const;
+const SOURCE_LABEL = { convention: 'Convention collective', accord: 'Accord d’entreprise', autre: 'Autre document' } as const;
 
 const VERDICT: Record<DocObservation['verdict'], { label: string; tone: 'warn' | 'info' | 'ok' }> = {
   ecart: { label: 'Écart', tone: 'warn' },
@@ -62,6 +62,7 @@ export function DocumentReviewCard({ review }: { review: DocumentReviewResult })
     .filter(Boolean)
     .join(' · ');
   const truncated = review.documents.filter((d) => d.truncated);
+  const unused = review.documents.filter((d) => !review.observations.some((o) => o.source === d.kind));
 
   return (
     <Card>
@@ -78,6 +79,13 @@ export function DocumentReviewCard({ review }: { review: DocumentReviewResult })
           gestionnaire de paie avant toute démarche.
         </span>
       </p>
+
+      {review.status === 'ok' && unused.length > 0 && (
+        <p className="mb-3 text-xs text-muted">
+          Aucun constat tiré de : {unused.map((d) => SOURCE_LABEL[d.kind].toLowerCase()).join(', ')}.
+          Rien d’applicable à ce bulletin n’y a été repéré.
+        </p>
+      )}
 
       {truncated.length > 0 && (
         <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

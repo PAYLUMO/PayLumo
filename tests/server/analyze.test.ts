@@ -124,7 +124,7 @@ describe('POST /api/analyze — documents complémentaires', () => {
   });
 
   it.each([
-    ['plus de 2 documents', [doc('convention'), doc('accord'), doc('convention')]],
+    ['plus de 3 documents', [doc('convention'), doc('accord'), doc('autre'), doc('autre')]],
     ['même type deux fois', [doc('convention'), doc('convention')]],
     ['type inconnu', [doc('contrat')]],
     ['texte trop court (PDF scanné)', [doc('convention', 'vide')]],

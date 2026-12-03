@@ -104,7 +104,7 @@ export function ImportPage() {
   /** les textes qui partiront avec le bulletin, selon l'offre choisie. */
   const attached = documentsForOffer(
     offer,
-    [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d)),
+    [docs.convention, docs.accord, docs.autre].filter((d): d is LoadedDoc => Boolean(d)),
   );
   const canLaunch = offer !== null && code.trim() !== '' && accepted && docLoading === null;
 
@@ -138,7 +138,7 @@ export function ImportPage() {
       setPhase({ s: 'analyzing', file, masked });
       const toAttach = documentsForOffer(
         offer,
-        [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d)),
+        [docs.convention, docs.accord, docs.autre].filter((d): d is LoadedDoc => Boolean(d)),
       );
       const tailored = await tailorDocuments(toAttach, file);
       leftQueue.current = false;
@@ -355,7 +355,7 @@ export function ImportPage() {
 
           {offer === 'complet' && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">Convention et accord d’entreprise</p>
+              <p className="text-sm font-medium">Convention, accord et autre document</p>
               <p className="text-xs text-muted">
                 PayLumo compare aussi votre bulletin à ces documents. Ils sont lus dans ce navigateur :
                 seul leur texte est envoyé.
@@ -379,6 +379,16 @@ export function ImportPage() {
                 disabled={busy}
                 onPick={(f) => void pickDoc('accord', f)}
                 onRemove={() => removeDoc('accord')}
+              />
+              <DocumentSlot
+                label="Autre document (PDF)"
+                hint="Par exemple le dernier barème des salaires. Évitez un document à votre nom (contrat, courrier). Sans rapport avec la paie, il n’est pas pris en compte."
+                doc={docs.autre}
+                loading={docLoading === 'autre'}
+                error={docErrors.autre}
+                disabled={busy}
+                onPick={(f) => void pickDoc('autre', f)}
+                onRemove={() => removeDoc('autre')}
               />
               {attached.length === 0 && (
                 <p className="rounded-xl surface-2 p-3 text-xs text-muted">

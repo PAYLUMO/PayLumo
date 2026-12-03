@@ -17,7 +17,7 @@ function convention(): DocLine[] {
 }
 
 describe('sélection des passages d’un document long', () => {
-  const MAX = 150_000;
+  const MAX = 150_000; // petite limite : force la sélection
 
   it('retrouve les règles de paie cachées loin dans le document, dans la limite', () => {
     const r = selectPassages(convention(), MAX);

@@ -10,8 +10,8 @@
 
 import type { DocObservation, DocSource } from '../extraction.js';
 
-/** Plafond de texte lu par document (≈ 40 000 jetons) : coût et délai maîtrisés. */
-export const MAX_DOC_CHARS = 150_000;
+/** Plafond de texte lu par document (≈ 70 000 jetons) : coût et délai maîtrisés. */
+export const MAX_DOC_CHARS = 250_000;
 /** Nombre maximal de constats conservés. */
 export const MAX_OBSERVATIONS = 12;
 /** Nombre maximal de constats « conforme » (les écarts passent toujours avant). */

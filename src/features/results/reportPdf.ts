@@ -45,7 +45,7 @@ const SEVERITY: Record<Severity, string> = {
   info: 'Remarque',
 };
 const VERDICT = { ecart: 'Écart', a_verifier: 'À vérifier', conforme: 'Conforme' } as const;
-const SOURCE = { convention: 'convention collective', accord: 'accord d’entreprise' } as const;
+const SOURCE = { convention: 'convention collective', accord: 'accord d’entreprise', autre: 'autre document' } as const;
 
 const FAMILY: Record<ContribCategory, string> = {
   SANTE: 'Santé',

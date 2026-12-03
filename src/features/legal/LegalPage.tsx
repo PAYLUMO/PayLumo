@@ -130,9 +130,10 @@ export function Confidentialite() {
         </li>
         <li>
           <strong>Le texte des documents complémentaires</strong> que vous choisissez de joindre
-          (convention collective, accord d’entreprise) : il est extrait dans votre navigateur, seul
-          ce texte est envoyé — pas le fichier. Ces documents ne contiennent en principe pas de
-          données personnelles.
+          (convention collective, accord d’entreprise, autre document) : il est extrait dans votre navigateur, seul
+          ce texte est envoyé — pas le fichier. N’y joignez pas de document à votre
+          nom : dans l’« autre document », seuls les numéros de sécurité sociale et adresses
+          repérés sont masqués.
         </li>
         <li>
           <strong>Données techniques</strong> : adresse IP, horodatage et informations de requête

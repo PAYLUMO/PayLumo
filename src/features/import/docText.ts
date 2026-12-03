@@ -7,6 +7,8 @@
 
 import type { DocSource } from '@shared/extraction';
 import { MAX_DOC_CHARS, type ReviewDocument } from '@shared/analysis/documentReview';
+import { findAddress } from './address';
+import { findNir } from './nir';
 import { bulletinTerms, selectPassages, type DocLine } from './selectPassages';
 
 /** Taille maximale lue localement (le fichier ne quitte pas l'appareil). */
@@ -45,12 +47,26 @@ export async function loadDocument(kind: DocSource, file: File): Promise<LoadRes
     };
   }
 
-  const lines = pdf.lines.map((l) => ({ page: l.page, text: l.text }));
+  // « autre document » : on ne sait pas ce qu'il contient, on masque n° SS et adresses
+  const lines = pdf.lines.map((l) => ({ page: l.page, text: kind === 'autre' ? maskPersonal(l.text) : l.text }));
   const { text, excerpts } = selectPassages(lines, MAX_DOC_CHARS);
   return {
     ok: true,
     doc: { kind, fileName: file.name.slice(0, 120), text, truncated: excerpts, pages: pdf.pageCount, lines },
   };
+}
+
+/** Remplace les numéros de sécurité sociale et les adresses repérés par « [masqué] ». */
+export function maskPersonal(text: string): string {
+  const hits = [...findNir(text), ...findAddress(text)].sort((a, b) => b.index - a.index);
+  let out = text;
+  let limit = text.length;
+  for (const h of hits) {
+    if (h.end > limit) continue;
+    out = `${out.slice(0, h.index)}[masqué]${out.slice(h.end)}`;
+    limit = h.index;
+  }
+  return out;
 }
 
 /**

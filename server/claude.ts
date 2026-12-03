@@ -94,7 +94,7 @@ export async function extractWithClaude(pdfBase64: string): Promise<RawExtractio
   return msg.parsed_output;
 }
 
-const REVIEW_SYSTEM = `Tu es un relecteur de paie français, rigoureux et prudent. On te donne le bulletin de paie d'un salarié (PDF) et, en plus, un ou deux textes de référence fournis par l'utilisateur : sa convention collective et/ou son accord d'entreprise, chacun placé entre des balises <texte_source type="…">. Ta tâche : repérer, sur CE bulletin, les points où ces textes s'appliquent, et dire s'ils sont respectés.
+const REVIEW_SYSTEM = `Tu es un relecteur de paie français, rigoureux et prudent. On te donne le bulletin de paie d'un salarié (PDF) et, en plus, un à trois textes de référence fournis par l'utilisateur : sa convention collective, son accord d'entreprise et/ou un autre document (par exemple un barème de salaires), chacun placé entre des balises <texte_source type="…">. Ta tâche : repérer, sur CE bulletin, les points où ces textes s'appliquent, et dire s'ils sont respectés.
 
 CONFIDENTIALITÉ — ne fais JAMAIS figurer dans ta réponse le nom, le prénom ou l'adresse du salarié, son numéro de sécurité sociale, son matricule, ni le SIRET de l'employeur.
 
@@ -110,9 +110,10 @@ Règles :
 7. explanation : deux phrases au plus, en français simple, sans accuser personne : tu décris un écart, tu ne conclus pas à une faute. Ne mentionne aucun recours (inspection du travail, prud'hommes…) : conclus au besoin par « à faire préciser par votre gestionnaire de paie ».
 8. Au plus 10 constats, les plus importants pour la paie du salarié d'abord, dont 3 « conforme » au maximum. Pas de doublons : un sujet, un constat.
 9. Si aucun point des textes ne s'applique à ce bulletin, renvoie une liste vide.
-10. Montants datés : un barème (salaires minima, indemnités, primes chiffrées) fixé pour une année antérieure à celle du bulletin n'est probablement plus en vigueur, ces valeurs étant renégociées. Ne conclus JAMAIS « conforme » sur cette base : verdict « a_verifier », en indiquant l'année du barème cité et qu'il faut le barème en vigueur. Seule exception : un montant nettement inférieur même à l'ancien minimum peut être signalé « a_verifier » comme préoccupant.`;
+10. Montants datés : un barème (salaires minima, indemnités, primes chiffrées) fixé pour une année antérieure à celle du bulletin n'est probablement plus en vigueur, ces valeurs étant renégociées. Ne conclus JAMAIS « conforme » sur cette base : verdict « a_verifier », en indiquant l'année du barème cité et qu'il faut le barème en vigueur. Seule exception : un montant nettement inférieur même à l'ancien minimum peut être signalé « a_verifier » comme préoccupant.
+11. « autre document » : sers-t'en seulement s'il fixe des règles ou des montants applicables à la paie de CE bulletin (barème de salaires, avenant, note sur une prime…). S'il est sans rapport (publicité, courrier, document d'une autre branche ou d'un autre métier…), ignore-le entièrement : aucun constat, aucune mention. Un barème plus récent de la même branche l'emporte sur les anciens montants de la convention.`;
 
-const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise" } as const;
+const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise", autre: 'autre document' } as const;
 
 const REVIEW_INSTRUCTION =
   'Relis le bulletin de paie ci-joint à la lumière de ces textes et rends tes constats dans le format demandé.';
@@ -148,7 +149,7 @@ function logUsage(step: 'lecture' | 'relecture', usage: Anthropic.Usage): void {
   );
 }
 
-const REVIEW_TIMEOUT_MS = 40_000;
+const REVIEW_TIMEOUT_MS = 52_000;
 
 /**
  * Seconde lecture : le bulletin confronté à la convention / l'accord fournis.
