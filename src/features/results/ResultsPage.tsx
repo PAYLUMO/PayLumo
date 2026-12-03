@@ -14,6 +14,7 @@ import { PasCheck } from './PasCheck';
 import { Positioning } from './Positioning';
 import { Anomalies } from './Anomalies';
 import { DocumentReviewCard } from './DocumentReviewCard';
+import { DownloadReport } from './DownloadReport';
 
 export function ResultsPage() {
   const { id } = useParams();
@@ -56,6 +57,7 @@ export function ResultsPage() {
   return (
     <div className="space-y-4">
       <Summary analysis={analysis} />
+      {result.summary.canAnalyze && <DownloadReport analysis={analysis} />}
       {result.summary.canAnalyze && <CostVsNet payslip={payslip} />}
       <Anomalies result={result} />
       {analysis.documentReview && <DocumentReviewCard review={analysis.documentReview} />}
