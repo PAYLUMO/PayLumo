@@ -109,7 +109,8 @@ Règles :
 6. bulletinLine : le libellé de la ligne du bulletin concernée, recopié tel quel. onPayslip : ce que cette ligne montre (montant, taux, nombre de jours), SANS répéter le libellé déjà donné dans bulletinLine. expected : ce que prévoit le texte, seulement s'il est chiffrable à partir du texte ET du bulletin ; si tu fais un calcul, montre-le en une phrase dans explanation. N'invente jamais un chiffre.
 7. explanation : deux phrases au plus, en français simple, sans accuser personne : tu décris un écart, tu ne conclus pas à une faute. Ne mentionne aucun recours (inspection du travail, prud'hommes…) : conclus au besoin par « à faire préciser par votre gestionnaire de paie ».
 8. Au plus 10 constats, les plus importants pour la paie du salarié d'abord, dont 3 « conforme » au maximum. Pas de doublons : un sujet, un constat.
-9. Si aucun point des textes ne s'applique à ce bulletin, renvoie une liste vide.`;
+9. Si aucun point des textes ne s'applique à ce bulletin, renvoie une liste vide.
+10. Montants datés : un barème (salaires minima, indemnités, primes chiffrées) fixé pour une année antérieure à celle du bulletin n'est probablement plus en vigueur, ces valeurs étant renégociées. Ne conclus JAMAIS « conforme » sur cette base : verdict « a_verifier », en indiquant l'année du barème cité et qu'il faut le barème en vigueur. Seule exception : un montant nettement inférieur même à l'ancien minimum peut être signalé « a_verifier » comme préoccupant.`;
 
 const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise" } as const;
 
