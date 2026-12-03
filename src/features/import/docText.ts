@@ -7,6 +7,7 @@
 
 import type { DocSource } from '@shared/extraction';
 import { MAX_DOC_CHARS, type ReviewDocument } from '@shared/analysis/documentReview';
+import { bulletinTerms, selectPassages, type DocLine } from './selectPassages';
 
 /** Taille maximale lue localement (le fichier ne quitte pas l'appareil). */
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -15,8 +16,8 @@ const MIN_TEXT_CHARS = 200;
 
 export interface LoadedDoc extends ReviewDocument {
   pages: number;
-  /** dernière page incluse dans le texte envoyé. */
-  pagesRead: number;
+  /** document entier, gardé dans le navigateur pour choisir les passages. */
+  lines: DocLine[];
 }
 
 export type LoadResult = { ok: true; doc: LoadedDoc } | { ok: false; reason: string };
@@ -44,28 +45,27 @@ export async function loadDocument(kind: DocSource, file: File): Promise<LoadRes
     };
   }
 
-  // Texte page par page, repérée par « [page N] » pour que les références
-  // citées par l'analyse renvoient à une vraie page du document.
-  const out: string[] = [];
-  let size = 0;
-  let currentPage = 0;
-  let pagesRead = 0;
-  let truncated = false;
-  for (const line of pdf.lines) {
-    const header = line.page !== currentPage ? `[page ${line.page}]\n` : '';
-    const chunk = `${header}${line.text}\n`;
-    if (size + chunk.length > MAX_DOC_CHARS) {
-      truncated = true;
-      break;
-    }
-    out.push(chunk);
-    size += chunk.length;
-    currentPage = line.page;
-    pagesRead = line.page;
-  }
-
+  const lines = pdf.lines.map((l) => ({ page: l.page, text: l.text }));
+  const { text, excerpts } = selectPassages(lines, MAX_DOC_CHARS);
   return {
     ok: true,
-    doc: { kind, fileName: file.name.slice(0, 120), text: out.join(''), truncated, pages: pdf.pageCount, pagesRead },
+    doc: { kind, fileName: file.name.slice(0, 120), text, truncated: excerpts, pages: pdf.pageCount, lines },
   };
+}
+
+/**
+ * Au lancement : pour un document long, on refait la sélection en tenant compte
+ * des lignes du bulletin (lu ici, dans le navigateur ; rien n'est envoyé en plus).
+ */
+export async function tailorDocuments(docs: LoadedDoc[], bulletin: File): Promise<LoadedDoc[]> {
+  if (!docs.some((d) => d.truncated)) return docs;
+  let terms: string[] = [];
+  try {
+    const { readPdfText } = await import('@/features/parsing/pdf');
+    const read = await readPdfText(await bulletin.arrayBuffer());
+    terms = bulletinTerms(read.lines.map((l) => l.text));
+  } catch {
+    return docs; // la sélection générale reste valable
+  }
+  return docs.map((d) => (d.truncated ? { ...d, text: selectPassages(d.lines, MAX_DOC_CHARS, terms).text } : d));
 }

@@ -120,7 +120,7 @@ function buildSourceBlocks(docs: ReviewDocument[]): string {
   const blocks = docs.map((d) => {
     // une balise fermante dans le texte ne doit pas pouvoir « sortir » du bloc
     const safe = d.text.replaceAll('</texte_source', '< /texte_source');
-    const note = d.truncated ? ' (texte tronqué : seule la première partie est fournie)' : '';
+    const note = d.truncated ? ' (document long : seuls des extraits choisis par mots-clés sont fournis, séparés par « […] » ; ne conclus jamais qu’une règle n’existe pas)' : '';
     return `<texte_source type="${d.kind}">\n[${DOC_LABEL[d.kind]}${note}]\n${safe}\n</texte_source>`;
   });
   return blocks.join('\n\n');

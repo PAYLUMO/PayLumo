@@ -58,9 +58,8 @@ export function DocumentSlot({ label, hint, doc, loading, error, disabled, onPic
           </p>
           {doc.truncated ? (
             <p className="mt-1 text-amber-800 dark:text-amber-300">
-              Document long : seules les {doc.pagesRead} premières pages sur {doc.pages} seront lues.
-              Pour un meilleur résultat, joignez plutôt les extraits utiles (rémunération, primes,
-              congés, temps de travail).
+              Document long ({doc.pages} pages) : parcouru en entier dans votre navigateur, seuls les
+              passages liés à la paie seront envoyés. Un passage peut être manqué.
             </p>
           ) : (
             <p className="mt-1 text-muted">{doc.pages} page{doc.pages > 1 ? 's' : ''} lue{doc.pages > 1 ? 's' : ''}.</p>

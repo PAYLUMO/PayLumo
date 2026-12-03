@@ -24,7 +24,7 @@ import {
 } from '@/features/offers/offers';
 import { DocumentSlot } from './DocumentSlot';
 import { LaunchWarning } from './LaunchWarning';
-import { loadDocument, type LoadedDoc } from './docText';
+import { loadDocument, tailorDocuments, type LoadedDoc } from './docText';
 import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
 import { requestAnalysis } from './requestAnalysis';
@@ -140,9 +140,10 @@ export function ImportPage() {
         offer,
         [docs.convention, docs.accord].filter((d): d is LoadedDoc => Boolean(d)),
       );
+      const tailored = await tailorDocuments(toAttach, file);
       leftQueue.current = false;
       const outcome = await waitInLine(
-        () => requestAnalysis(code.trim(), toSend, convention || null, toAttach),
+        () => requestAnalysis(code.trim(), toSend, convention || null, tailored),
         { onWait: setQueued, cancelled: () => leftQueue.current },
       );
       setQueued(null);

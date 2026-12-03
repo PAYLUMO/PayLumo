@@ -350,7 +350,7 @@ export async function buildReportPdf(analysis: StoredAnalysis): Promise<Uint8Arr
   if (review) {
     title('Comparaison avec vos documents (interprétation par IA, à confirmer)');
     for (const d of review.documents.filter((d) => d.truncated)) {
-      write(`Document long (${SOURCE[d.kind]}) : seule sa première partie a été lue.`, { color: GREY });
+      write(`Document long (${SOURCE[d.kind]}) : seuls les passages repérés comme liés à la paie ont été comparés.`, { color: GREY });
     }
     if (review.status === 'unavailable') write('La comparaison n’a pas pu aboutir.');
     else if (review.observations.length === 0) write('Aucun point ne s’applique clairement à ce bulletin.');

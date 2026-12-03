@@ -63,7 +63,7 @@ export function OffersSection() {
 
       <p className="text-xs text-muted">
         La comparaison avec la convention et l’accord est une <strong>interprétation par IA, à
-        confirmer</strong>. Un document très long n’est lu qu’en partie, et le résultat vous le signale.
+        confirmer</strong>. Pour un document très long, seuls les passages liés à la paie sont comparés, et le résultat vous le signale.
         Le nom de votre convention est normalement indiqué sur votre bulletin.
       </p>
       <p className="text-center text-sm">

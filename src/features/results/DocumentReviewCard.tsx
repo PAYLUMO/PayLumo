@@ -82,8 +82,8 @@ export function DocumentReviewCard({ review }: { review: DocumentReviewResult })
       {truncated.length > 0 && (
         <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           {truncated.map((d) => SOURCE_LABEL[d.kind]).join(' et ')} :
-          document long, seule sa première partie a été lue. Des dispositions plus loin dans le
-          texte n’ont pas pu être prises en compte.
+          document long, seuls les passages repérés comme liés à la paie ont été comparés. D’autres
+          dispositions peuvent s’appliquer : une absence de constat ne garantit pas la conformité.
         </p>
       )}
 
