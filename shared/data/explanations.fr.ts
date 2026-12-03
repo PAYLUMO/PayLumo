@@ -277,7 +277,7 @@ export const DECLARATION_HELP = {
     definition:
       'Le montant de référence pour vos droits sociaux, affiché sur les bulletins depuis juillet 2023. Il est proche du net avant impôt mais calculé selon les règles des prestations sociales : il peut légèrement différer.',
     uses: [
-      'À reporter dans vos déclarations de ressources à la CAF ou à la MSA (prime d’activité, RSA, aides au logement…) : plus besoin de recalculer vos ressources à partir du bulletin.',
+      'À reporter dans vos déclarations de ressources à la CAF ou à la MSA (RSA et prime d’activité) : plus besoin de recalculer vos ressources à partir du bulletin. D’autres prestations demandent un autre montant.',
       'Ces déclarations portent en général sur les 3 derniers mois : additionnez les trois derniers bulletins.',
       'Il ne sert ni à l’impôt, ni à connaître votre net à payer.',
     ],

@@ -14,7 +14,7 @@ export const GUIDES: Guide[] = [
     title: 'C’est quoi la CSG et la CRDS ?',
     summary: 'Deux prélèvements qui financent la protection sociale : leurs taux et pourquoi une partie n’est pas déductible.',
     sections: [
-      { heading: 'À quoi elles servent', text: 'La CSG (contribution sociale généralisée) finance notamment l’assurance maladie, la famille et l’autonomie. La CRDS rembourse la dette de la Sécurité sociale.' },
+      { heading: 'À quoi elles servent', text: 'La CSG (contribution sociale généralisée) finance notamment l’assurance maladie, les prestations familiales et l’autonomie. La CRDS (contribution au remboursement de la dette sociale) sert à rembourser la dette de la Sécurité sociale.' },
       { heading: 'Combien', text: 'Sur le salaire : 9,2 % de CSG et 0,5 % de CRDS, calculés en général sur 98,25 % du brut (dans une limite de quatre plafonds annuels de la Sécurité sociale), plus certaines sommes comme la part patronale de mutuelle et de prévoyance.' },
       { heading: 'Déductible ou non', text: '6,8 % de CSG sont déductibles du revenu imposable. Les 2,4 % restants et la CRDS ne le sont pas : c’est pourquoi le net imposable est plus élevé que ce que vous touchez avant impôt.' },
     ],
@@ -22,10 +22,10 @@ export const GUIDES: Guide[] = [
   {
     slug: 'net-social-net-imposable',
     title: 'Net social, net imposable, net à payer : quelle différence ?',
-    summary: 'Trois « nets » sur le même bulletin, chacun avec son usage : impôts, CAF et compte bancaire.',
+    summary: 'Trois « nets » sur le même bulletin, chacun avec son usage : impôts, prestations sociales et compte bancaire.',
     sections: [
       { heading: 'Net imposable', text: 'Le revenu retenu par les impôts. Son cumul annuel sert à votre déclaration de revenus.' },
-      { heading: 'Net social', text: 'Affiché depuis juillet 2023, c’est le montant à reporter dans les déclarations de ressources à la CAF ou à la MSA (prime d’activité, RSA…).' },
+      { heading: 'Net social', text: 'Affiché depuis juillet 2023, c’est le montant à déclarer à la CAF ou à la MSA pour le RSA et la prime d’activité (souvent déjà pré-rempli : vérifiez-le). D’autres prestations demandent un autre montant.' },
       { heading: 'Net à payer', text: 'Ce qui arrive sur votre compte, après le prélèvement à la source et les autres retenues (titres-restaurant, acompte…).' },
     ],
   },
@@ -34,7 +34,7 @@ export const GUIDES: Guide[] = [
     title: 'Forfait jours : comment ça marche ?',
     summary: 'Le temps de travail compté en jours sur l’année plutôt qu’en heures.',
     sections: [
-      { heading: 'Le principe', text: 'Le salarié travaille un nombre de jours par an, souvent autour de 218 au maximum, au lieu d’un horaire hebdomadaire. Il faut un accord collectif qui l’autorise et une convention écrite signée par le salarié.' },
+      { heading: 'Le principe', text: 'Le salarié travaille un nombre de jours par an au lieu d’un horaire hebdomadaire : 218 au maximum, sauf renonciation écrite à des jours de repos, payée avec majoration. Il faut un accord collectif qui l’autorise et une convention écrite signée par le salarié. Seuls les salariés autonomes dans leur temps de travail sont concernés.' },
       { heading: 'Heures supplémentaires', text: 'Le décompte des heures supplémentaires ne s’applique pas. Les repos quotidien et hebdomadaire restent obligatoires, et la charge de travail doit être suivie.' },
       { heading: 'Sur le bulletin', text: 'Le nombre de jours du forfait (par exemple 218) peut apparaître près du salaire : c’est un nombre de jours, pas un montant en euros.' },
     ],
@@ -45,7 +45,7 @@ export const GUIDES: Guide[] = [
     summary: 'Le taux, la base et le montant de l’impôt retenu chaque mois.',
     sections: [
       { heading: 'Le calcul', text: 'Montant retenu = base du mois (en général le net imposable) × votre taux.' },
-      { heading: 'D’où vient le taux', text: 'De l’administration fiscale, pas de votre employeur. Il peut être personnalisé, individualisé ou « non personnalisé » (grille par défaut).' },
+      { heading: 'D’où vient le taux', text: 'De l’administration fiscale, pas de votre employeur. Il peut être celui du foyer, individualisé (appliqué par défaut aux couples mariés ou pacsés depuis septembre 2025) ou « non personnalisé » (grille selon le seul montant). Il est en général actualisé chaque septembre.' },
       { heading: 'Le modifier', text: 'Dans votre espace sur impots.gouv.fr, rubrique « Gérer mon prélèvement à la source ».' },
     ],
   },
@@ -74,8 +74,8 @@ export const GUIDES: Guide[] = [
     title: 'Treizième mois : est-il obligatoire ?',
     summary: 'D’où il vient et comment il se calcule quand l’année est incomplète.',
     sections: [
-      { heading: 'Pas imposé par la loi', text: 'Il vient d’une convention collective, d’un accord, du contrat de travail ou d’un usage dans l’entreprise.' },
-      { heading: 'Année incomplète', text: 'Le prorata se fait en général en jours calendaires, en déduisant les absences non payées. Les conditions exactes (ancienneté, présence au versement) dépendent du texte qui le prévoit.' },
+      { heading: 'Pas imposé par la loi', text: 'Le Code du travail ne l’impose pas : il vient d’une convention collective, d’un accord, du contrat de travail ou d’un usage dans l’entreprise.' },
+      { heading: 'Année incomplète', text: 'Il est souvent calculé au prorata, en jours calendaires, en déduisant les absences non payées. Mais la règle exacte (prorata, absences, ancienneté, présence au versement) dépend du texte qui le prévoit.' },
       { heading: 'Vérifier', text: 'Cherchez « treizième mois » dans votre convention, vos accords et votre contrat.' },
     ],
   },

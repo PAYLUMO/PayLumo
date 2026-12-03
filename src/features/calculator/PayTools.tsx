@@ -98,7 +98,7 @@ export function Thirteenth() {
       intro="Part due selon votre présence dans l’année, en jours calendaires, absences non payées déduites."
       result={r?.amount ?? null}
       detail={r ? `${r.counted} jours retenus sur ${r.yearDays} (${r.present} de présence)` : ''}
-      note="Le 13e mois n’est pas obligatoire par la loi : il vient de votre convention, d’un accord, du contrat ou d’un usage, qui fixent ses conditions (montant, ancienneté, présence à la date de versement, absences déduites). En général calculé en jours calendaires, en déduisant les absences non payées."
+      note="Le 13e mois n’est pas obligatoire par la loi : il vient de votre convention, d’un accord, du contrat ou d’un usage, qui fixent ses conditions (montant, ancienneté, présence à la date de versement, absences déduites). Ce calcul retient les jours calendaires et déduit les absences non payées, méthode fréquente mais pas universelle."
     >
       <Field label="13e mois pour une année complète (€)" value={full} onChange={setFull} />
       <Field label="Absences non payées (jours calendaires)" value={unpaid} onChange={setUnpaid} />
