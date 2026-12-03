@@ -470,6 +470,9 @@ export function ImportPage() {
                 ? 'Lecture et analyse du bulletin et des documents…'
                 : 'Lecture et analyse du bulletin…'}
           </span>
+          <p className="max-w-sm rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+            Restez sur cette page jusqu’à la fin de l’analyse. Ne la fermez pas et gardez votre écran allumé.
+          </p>
           {queued !== null && (
             <>
               <span role="status" className="text-xs text-muted">
@@ -502,7 +505,6 @@ export function ImportPage() {
         </p>
       </Card>
 
-      {busy && <p className="text-center text-xs text-muted">Ne fermez pas cette page.</p>}
     </div>
   );
 }
