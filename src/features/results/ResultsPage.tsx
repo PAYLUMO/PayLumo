@@ -15,6 +15,7 @@ import { Positioning } from './Positioning';
 import { Anomalies } from './Anomalies';
 import { DocumentReviewCard } from './DocumentReviewCard';
 import { DownloadReport } from './DownloadReport';
+import { PayrollMessage } from './PayrollMessage';
 
 export function ResultsPage() {
   const { id } = useParams();
@@ -61,6 +62,7 @@ export function ResultsPage() {
       {result.summary.canAnalyze && <CostVsNet payslip={payslip} />}
       <Anomalies result={result} />
       {analysis.documentReview && <DocumentReviewCard review={analysis.documentReview} />}
+      {result.summary.canAnalyze && <PayrollMessage key={analysis.id} analysis={analysis} />}
       {result.summary.canAnalyze && (
         <>
           <PasCheck payslip={payslip} />
