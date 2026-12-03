@@ -111,10 +111,9 @@ export function HomePage() {
           <Calculator size={20} />
         </span>
         <div className="flex-1">
-          <h3 className="font-semibold">Calculer brut ↔ net — gratuit</h3>
+          <h3 className="font-semibold">Calculateurs de paie — gratuit</h3>
           <p className="text-sm text-muted">
-            Votre net à partir du brut (ou l’inverse), avec les cotisations légales 2026 et le
-            prélèvement à la source.
+            Brut ↔ net, heures supplémentaires, mois incomplet et 13e mois.
           </p>
         </div>
         <ArrowRight size={18} className="shrink-0 text-muted" />
@@ -149,6 +148,12 @@ export function HomePage() {
           </Card>
         ))}
       </section>
+
+      <p className="text-center text-sm">
+        <Link to="/comprendre" className="font-medium text-brand-700 underline dark:text-brand-300">
+          Comprendre son bulletin : CSG, net social, forfait jours…
+        </Link>
+      </p>
 
       <OffersSection />
 

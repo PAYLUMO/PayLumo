@@ -67,6 +67,10 @@ export function Layout() {
 
       <footer className="mb-16 border-t px-4 py-3 text-center text-xs text-muted sm:mb-0">
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <Link to="/comprendre" className="hover:underline">
+            Comprendre
+          </Link>
+          <span aria-hidden>·</span>
           <Link to="/parametres" className="hover:underline">
             Réglages
           </Link>
