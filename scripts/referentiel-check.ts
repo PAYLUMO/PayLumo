@@ -7,7 +7,7 @@
  *   npm run referentiel:check -- --markdown fichier.md   liste de validation à cocher
  */
 import { writeFileSync } from 'node:fs';
-import { DEFAULT_RATE_SOURCE, RATE_SOURCES, REFERENTIEL, resolvePeriod, type Dated } from '../shared/data/referentiel.js';
+import { DEFAULT_RATE_SOURCE, RATE_CHECKS, RATE_CHECKS_ON, RATE_SOURCES, REFERENTIEL, resolvePeriod, type Dated } from '../shared/data/referentiel.js';
 import type { RateSpec } from '../shared/data/rates2026.js';
 
 const args = process.argv.slice(2);
@@ -57,9 +57,10 @@ for (const set of REFERENTIEL.rates) {
   out(`\n### ${span(set)} — ${set.source}`);
   toValidate += count(set);
   out(`- [${set.validated ? 'x' : ' '}] ensemble du tableau\n`);
-  out('| Cotisation | Part salarié | Part employeur | Source |\n|---|---|---|---|');
+  out(`| Cotisation | Part salarié | Part employeur | Contrôle Claude (${RATE_CHECKS_ON}) | Source(s) officielle(s) |`);
+  out('|---|---|---|---|---|');
   for (const r of set.rates) {
-    out(`| ${r.label} (${r.code}) | ${spec(r.employee)} | ${spec(r.employer)} | ${RATE_SOURCES[r.code] ?? DEFAULT_RATE_SOURCE} |`);
+    out(`| ${r.label} (${r.code}) | ${spec(r.employee)} | ${spec(r.employer)} | ${RATE_CHECKS[r.code] ?? 'non contrôlé'} | ${RATE_SOURCES[r.code] ?? DEFAULT_RATE_SOURCE} |`);
   }
 }
 

@@ -123,7 +123,7 @@ export const RATES_2026: RateRef[] = [
     assiette: 'tranche_1',
     employer: { kind: 'min', rate: 1.5 },
     expected: { statut: 'cadre' },
-    note: "Obligation issue de l'ANI : au moins 1,50 % de la tranche A à la charge de l'employeur.",
+    note: "Obligation issue de l'article 7 de la convention collective nationale du 14 mars 1947, reprise par l'ANI du 17 novembre 2017 : au moins 1,50 % de la tranche A (« tranche 1 ») à la charge de l'employeur.",
   },
 
   // ──────────────────────  ACCIDENT DU TRAVAIL  ─────────────────────
