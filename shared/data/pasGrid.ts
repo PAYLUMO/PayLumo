@@ -40,7 +40,11 @@ export const PAS_GRID: ReadonlyArray<readonly [number, number]> = [
 export const PAS_GRID_TOP_RATE = 43;
 
 /** Taux par défaut applicable à une base mensuelle de prélèvement (= net imposable du mois), en %. */
-export function neutralPasRate(baseMensuelle: number): number {
-  for (const [limit, rate] of PAS_GRID) if (baseMensuelle < limit) return rate;
-  return PAS_GRID_TOP_RATE;
+export function neutralPasRate(
+  baseMensuelle: number,
+  grid: ReadonlyArray<readonly [number, number]> = PAS_GRID,
+  topRate: number = PAS_GRID_TOP_RATE,
+): number {
+  for (const [limit, rate] of grid) if (baseMensuelle < limit) return rate;
+  return topRate;
 }

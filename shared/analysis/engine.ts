@@ -1,6 +1,7 @@
 import type { Payslip } from '../parsing/model.js';
 import { REFERENCE_YEAR } from '../data/params.js';
 import { buildContext } from './context.js';
+import type { Referentiel } from '../data/referentiel.js';
 import { CHECKS, collectPassed } from './checks/index.js';
 import {
   sortFindings,
@@ -15,6 +16,8 @@ export interface AnalyzeOptions {
   year?: number;
   /** libellé de convention choisi explicitement par l'utilisateur ; sinon détecté sur le bulletin. */
   conventionLabel?: string | null;
+  /** tables de référence à utiliser (tests) ; par défaut celles de l'application. */
+  referentiel?: Referentiel;
 }
 
 /**
@@ -28,6 +31,7 @@ export interface AnalyzeOptions {
 export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): AnalysisResult {
   const ctx = buildContext(payslip, opts.year ?? REFERENCE_YEAR, {
     userConvention: opts.conventionLabel,
+    referentiel: opts.referentiel,
   });
   const summaryOpts = {
     periodCovered: ctx.periodCovered,
@@ -68,7 +72,19 @@ export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): Ana
 
   // Bulletin d'une autre année que le référentiel : lecture seule, pas de
   // comparaison de taux (les contrôles concernés se coupent via ctx.periodCovered).
-  if (!ctx.periodCovered && ctx.periodYear != null) {
+  if (ctx.coverage === 'mixed') {
+    findings.push({
+      id: 'periode:a-cheval',
+      code: 'PERIODE_NON_COUVERTE',
+      severity: 'info',
+      scope: 'GENERAL',
+      title: 'Mois à cheval sur deux barèmes — taux non comparés',
+      detail:
+        `Une valeur de référence change au milieu de ce mois (${ctx.changedMidMonth.join(', ')}). ` +
+        'Pour ne pas comparer avec la mauvaise valeur, les taux, les assiettes et le SMIC ne sont pas vérifiés ; ' +
+        'la lecture du bulletin, la décomposition du salaire et les explications restent affichées.',
+    });
+  } else if (!ctx.periodCovered && ctx.periodYear != null) {
     findings.push({
       id: 'periode:hors-referentiel',
       code: 'PERIODE_NON_COUVERTE',

@@ -5,8 +5,7 @@ import { formatEuro, formatPercent } from '@shared/lib/money';
 import { Badge, Card, SectionTitle, cx } from '@/components/ui';
 import type { ContribCategory, ContributionLine, Payslip } from '@shared/parsing/model';
 import { CATEGORY_EXPLAIN, explainOf } from '@shared/data/explanations.fr';
-import { rateByCode } from '@shared/data/rates2026';
-import { buildContext, resolveRate } from '@shared/analysis/context';
+import { buildContext, rateOf, resolveRate } from '@shared/analysis/context';
 import type { AnalysisResult, Finding } from '@shared/analysis/findings';
 import { OkIcon, SeverityIcon } from './shared';
 import { CAT_COLOR, employeeCostByCategory, employerCostByCategory } from './categoryViz';
@@ -151,7 +150,7 @@ function LineRow({
   verified: boolean;
   side: Side;
 }) {
-  const ref = line.canonical ? rateByCode(line.canonical) : undefined;
+  const ref = rateOf(ctx, line.canonical);
   const explain = explainOf(line.canonical);
   const worst = findings.find((f) => f.severity === 'erreur') ?? findings.find((f) => f.severity === 'avertissement');
 

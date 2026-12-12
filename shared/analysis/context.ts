@@ -1,12 +1,5 @@
-import {
-  PASS,
-  PMSS,
-  REFERENCE_YEAR,
-  smicAt,
-  tranches,
-  type SmicPeriod,
-  type TrancheBornes,
-} from '../data/params.js';
+import { REFERENCE_YEAR, tranches, type SmicPeriod, type TrancheBornes } from '../data/params.js';
+import { REFERENTIEL, resolveAt, resolvePeriod, type PasGridEntry, type Referentiel } from '../data/referentiel.js';
 import type { AssietteKind, RateRef, RateSpec } from '../data/rates2026.js';
 import { detectConvention, findConventionByLabel, isBatimentTP } from '../data/conventions.js';
 import type { Payslip } from '../parsing/model.js';
@@ -20,6 +13,8 @@ export interface BuildContextOptions {
    * de code IDCC confirmé — le libellé exact sert donc d'identifiant.
    */
   userConvention?: string | null;
+  /** tables de référence (par défaut celles de l'application) ; injectable pour les tests. */
+  referentiel?: Referentiel;
 }
 
 export interface AnalysisContext {
@@ -31,6 +26,17 @@ export interface AnalysisContext {
   periodYear: number | null;
   /** true si le référentiel s'applique à la période du bulletin (⇒ on compare les taux). */
   periodCovered: boolean;
+  /**
+   * covered : une table couvre le mois ; uncovered : aucune (autre année) ;
+   * mixed : une valeur change au milieu du mois, on ne compare pas.
+   */
+  coverage: 'covered' | 'uncovered' | 'mixed';
+  /** valeurs qui changent au milieu du mois, si coverage = mixed. */
+  changedMidMonth: string[];
+  /** taux de cotisations en vigueur à la période du bulletin. */
+  rates: RateRef[];
+  /** grille du prélèvement à la source de la période, si connue. */
+  pasGrid: PasGridEntry | null;
   pmss: number;
   pass: number;
   smic: SmicPeriod;
@@ -58,9 +64,20 @@ export function buildContext(
   const { month, year: py } = payslip.period.value;
   const periodConfident = payslip.period.confidence >= 0.6 && py > 2000 && py < 2100;
   const periodYear = periodConfident ? py : null;
-  const periodCovered = periodYear == null || periodYear === referenceYear;
+  const table = opts.referentiel ?? REFERENTIEL;
   const periodISO =
     month && py ? `${py}-${String(month).padStart(2, '0')}-01` : `${referenceYear}-01-01`;
+  // période illisible : on suppose la table de référence par défaut (comportement historique)
+  const resolution =
+    periodYear != null && month >= 1 && month <= 12
+      ? resolvePeriod(month, periodYear, table)
+      : resolveAt(periodISO, table)
+        ? ({ coverage: 'covered', at: resolveAt(periodISO, table)! } as const)
+        : ({ coverage: 'uncovered' } as const);
+  const periodCovered = resolution.coverage === 'covered';
+  // valeurs de repli quand rien ne couvre la période (les contrôles sont coupés)
+  const at = resolution.coverage === 'covered' ? resolution.at : resolveAt(`${referenceYear}-01-01`, table);
+  if (!at) throw new Error('Référentiel vide : aucune table pour la période de référence.');
   const gross = payslip.gross.value;
 
   let conventionIdcc: number | null = null;
@@ -86,13 +103,17 @@ export function buildContext(
     referenceYear,
     periodYear: periodCovered ? null : periodYear,
     periodCovered,
-    pmss: PMSS,
-    pass: PASS,
-    smic: smicAt(periodISO),
+    coverage: resolution.coverage,
+    changedMidMonth: resolution.coverage === 'mixed' ? resolution.changed : [],
+    rates: at.rates.rates,
+    pasGrid: at.pas,
+    pmss: at.plafond.pmss,
+    pass: at.plafond.pass,
+    smic: at.smic,
     periodISO,
     gross,
     grossConfident: payslip.gross.confidence >= 0.6 && gross > 0,
-    tranches: tranches(gross),
+    tranches: tranches(gross, at.plafond.pmss),
     annualGrossEstimate: gross * 12,
     effectif: payslip.employer.effectifTranche ?? 'inconnu',
     conventionIdcc,
@@ -100,6 +121,11 @@ export function buildContext(
     conventionSource,
     conventionIsBTP: isBatimentTP(conventionLabel) || isBatimentTP(payslip.employer.convention),
   };
+}
+
+/** Fiche d'une cotisation dans les taux de la période du bulletin. */
+export function rateOf(ctx: AnalysisContext, code: string | undefined): RateRef | undefined {
+  return code ? ctx.rates.find((r) => r.code === code) : undefined;
 }
 
 /** Base d'assiette attendue (€/mois) pour un type d'assiette. `null` si non modélisable. */

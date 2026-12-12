@@ -1,8 +1,6 @@
 import { approxEqual, formatEuro, formatPercent, roundCents } from '../../lib/money.js';
 import {
   DEFAULT_RATE_TOLERANCE_POINTS,
-  RATES_2026,
-  rateByCode,
   type RateRef,
   type RateSpec,
 } from '../../data/rates2026.js';
@@ -10,7 +8,7 @@ import { explainOf } from '../../data/explanations.fr.js';
 import { taxonomyByCode } from '../../data/taxonomy.js';
 import type { ContributionLine } from '../../parsing/model.js';
 import type { Finding, PassedCheck } from '../findings.js';
-import { expectedBase, isExpected, resolveRate, type AnalysisContext } from '../context.js';
+import { expectedBase, isExpected, rateOf, resolveRate, type AnalysisContext } from '../context.js';
 import {
   COMPLEMENTARY_CODES,
   RETIREMENT_BASE_CODES,
@@ -97,7 +95,7 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
 
   for (const line of contributions) {
     if (!line.canonical) continue;
-    const ref = rateByCode(line.canonical);
+    const ref = rateOf(ctx, line.canonical);
     if (!ref) continue;
     const tol = ref.tolerancePoints ?? DEFAULT_RATE_TOLERANCE_POINTS;
     const label = taxonomyByCode(line.canonical)?.label ?? line.label;
@@ -282,7 +280,7 @@ export function checkMissing(ctx: AnalysisContext): Finding[] {
     'CSG_DEDUCTIBLE',
   ]);
 
-  for (const ref of RATES_2026) {
+  for (const ref of ctx.rates) {
     if (!isExpected(ref, ctx)) continue;
     if (present.has(ref.code)) continue;
     if (!concernsEmployee(ref)) continue;
@@ -347,7 +345,7 @@ function checkedKeys(ctx: AnalysisContext): { rates: Set<string>; calcs: Set<str
   const calcs = new Set<string>();
   for (const line of ctx.payslip.contributions) {
     if (!line.canonical) continue;
-    const ref = rateByCode(line.canonical);
+    const ref = rateOf(ctx, line.canonical);
     if (!ref) continue;
     for (const side of ['employee', 'employer'] as const) {
       const part = line[side];

@@ -79,10 +79,10 @@ export interface TrancheBornes {
 }
 
 /** Répartit une assiette mensuelle en tranches. */
-export function tranches(assiette: number): TrancheBornes {
-  const t1 = Math.max(0, Math.min(assiette, TRANCHE_1_MAX));
-  const t2 = Math.max(0, Math.min(assiette, TRANCHE_2_MAX) - TRANCHE_1_MAX);
+export function tranches(assiette: number, pmss: number = PMSS): TrancheBornes {
+  const t1 = Math.max(0, Math.min(assiette, pmss));
+  const t2 = Math.max(0, Math.min(assiette, 8 * pmss) - pmss);
   const tA = t1;
-  const tB = Math.max(0, Math.min(assiette, TRANCHE_B_MAX) - TRANCHE_A_MAX);
+  const tB = Math.max(0, Math.min(assiette, 4 * pmss) - pmss);
   return { t1, t2, tA, tB };
 }

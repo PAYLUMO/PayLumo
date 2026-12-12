@@ -18,6 +18,7 @@
     "typecheck": "tsc -b --noEmit",
     "fixtures": "node tests/fixtures/generate.mjs",
     "set-key": "node scripts/set-key.mjs",
+    "referentiel:check": "tsx scripts/referentiel-check.ts",
     "verify:claude": "tsx scripts/verify-claude.mjs"
   },
   "dependencies": {

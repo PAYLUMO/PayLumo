@@ -1,5 +1,5 @@
-import { REFERENCE_YEAR } from '../data/params.js';
-import { PAS_GRID_EFFECTIVE_FROM, neutralPasRate } from '../data/pasGrid.js';
+import { neutralPasRate } from '../data/pasGrid.js';
+import { REFERENTIEL, resolvePeriod, type Referentiel } from '../data/referentiel.js';
 import { roundCents } from '../lib/money.js';
 import type { Payslip } from '../parsing/model.js';
 
@@ -27,11 +27,13 @@ export interface PasComparison {
  * `null` si le bulletin n'est pas couvert par la grille modélisée (autre année, ou
  * avant son entrée en vigueur) ou si le taux / la base ne sont pas lisibles.
  */
-export function comparePas(payslip: Payslip): PasComparison | null {
+export function comparePas(payslip: Payslip, table: Referentiel = REFERENTIEL): PasComparison | null {
   const { month, year } = payslip.period.value;
-  if (payslip.period.confidence < 0.6 || year !== REFERENCE_YEAR || !month) return null;
-  const periodISO = `${year}-${String(month).padStart(2, '0')}-01`;
-  if (periodISO < PAS_GRID_EFFECTIVE_FROM) return null;
+  if (payslip.period.confidence < 0.6 || !month || !year) return null;
+  // grille de LA période (une grille qui change en cours de mois : on ne compare pas)
+  const period = resolvePeriod(month, year, table);
+  const grid = period.coverage === 'covered' ? period.at.pas : null;
+  if (!grid) return null;
 
   const pas = payslip.pas;
   const base = pas?.base?.value ?? payslip.netImposable?.value;
@@ -42,7 +44,7 @@ export function comparePas(payslip: Payslip): PasComparison | null {
   const detectedRate = rateRead ?? (amountRead != null ? (amountRead / base) * 100 : undefined);
   if (detectedRate == null || !Number.isFinite(detectedRate) || detectedRate < 0) return null;
 
-  const defaultRate = neutralPasRate(base);
+  const defaultRate = neutralPasRate(base, grid.grid, grid.topRate);
   const gap = Math.round((detectedRate - defaultRate) * 10) / 10;
 
   return {
