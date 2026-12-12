@@ -43,3 +43,5 @@ coverage
 # TS build info
 *.tsbuildinfo
 /public/standard_fonts/
+
+/referentiel-*-a-valider.md

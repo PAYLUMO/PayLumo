@@ -15,6 +15,8 @@ function describeSpec(spec: RateSpec | undefined): string {
       return `au moins ${formatPercent(spec.rate)}`;
     case 'range':
       return `${formatPercent(spec.min)} à ${formatPercent(spec.max)} (souvent ${formatPercent(spec.typical)})`;
+    case 'either':
+      return `${formatPercent(spec.standard)} (taux réduit possible : ${spec.alternatives.map(formatPercent).join(', ')}, pour certaines exonérations)`;
     case 'smic_threshold':
       return `${formatPercent(spec.low)} jusqu’à ${spec.smicMultiple} SMIC, ${formatPercent(spec.high)} au-delà`;
     case 'effectif_threshold':

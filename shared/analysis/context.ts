@@ -165,6 +165,8 @@ export function resolveRate(spec: RateSpec | undefined, ctx: AnalysisContext): n
       return null;
     case 'range':
       return spec.typical;
+    case 'either':
+      return spec.standard;
     case 'smic_threshold': {
       const annualSmic = ctx.smic.mensuel151_67 * 12;
       return ctx.annualGrossEstimate <= annualSmic * spec.smicMultiple ? spec.low : spec.high;

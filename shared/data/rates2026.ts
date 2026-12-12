@@ -32,6 +32,17 @@ export type RateSpec =
   | { kind: 'min'; rate: number }
   | { kind: 'range'; min: number; max: number; typical: number }
   | {
+      /**
+       * Taux de référence + autres taux légitimes. Depuis 2026, les taux réduits
+       * maladie (7 %) et allocations familiales (3,45 %) sont supprimés, sauf pour
+       * certaines exonérations (LODEOM, TO-DE…) : le taux plein est la règle, le
+       * taux réduit reste accepté sans signalement.
+       */
+      kind: 'either';
+      standard: number;
+      alternatives: number[];
+    }
+  | {
       kind: 'smic_threshold';
       /** taux si rémunération <= seuil */
       low: number;
@@ -76,7 +87,7 @@ export const RATES_2026: RateRef[] = [
     label: 'Assurance maladie, maternité, invalidité, décès',
     assiette: 'brut_total',
     employee: { kind: 'fixed', rate: 0 },
-    employer: { kind: 'smic_threshold', low: 7.0, high: 13.0, smicMultiple: 2.5 },
+    employer: { kind: 'either', standard: 13.0, alternatives: [7.0] },
     expected: { regime: 'general', note: 'Part salariale nulle hors Alsace-Moselle.' },
   },
   {
@@ -207,7 +218,7 @@ export const RATES_2026: RateRef[] = [
     category: 'FAMILLE',
     label: 'Allocations familiales',
     assiette: 'brut_total',
-    employer: { kind: 'smic_threshold', low: 3.45, high: 5.25, smicMultiple: 3.5 },
+    employer: { kind: 'either', standard: 5.25, alternatives: [3.45] },
     expected: {},
   },
 

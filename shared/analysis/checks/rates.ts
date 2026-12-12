@@ -115,8 +115,11 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
         const mergedAgs =
           line.canonical === 'ASSURANCE_CHOMAGE' && side === 'employer' && !hasAgsLine &&
           approxEqual(foundRate, expected + 0.25, tol);
+        // plusieurs taux légitimes (ex. taux plein ou réduit) : l'un d'eux suffit
+        const accepted = spec?.kind === 'either' ? [spec.standard, ...spec.alternatives] : [expected];
         const off =
-          !mergedAgs && (isMin ? foundRate < expected - tol : !approxEqual(foundRate, expected, tol));
+          !mergedAgs &&
+          (isMin ? foundRate < expected - tol : !accepted.some((r) => approxEqual(foundRate, r, tol)));
         if (off && isHigherComplementaryEmployer(line.canonical, side, foundRate, expected, tol)) {
           // rien à signaler au salarié
         } else if (off && side === 'employee' && COMPLEMENTARY_CODES.has(line.canonical) && foundRate > expected) {

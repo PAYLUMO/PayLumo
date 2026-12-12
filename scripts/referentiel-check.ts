@@ -22,6 +22,7 @@ const spec = (s?: RateSpec): string => {
     case 'fixed': return `${s.rate} %`;
     case 'min': return `au moins ${s.rate} %`;
     case 'range': return `entre ${s.min} et ${s.max} %`;
+    case 'either': return `${s.standard} % (taux réduit accepté : ${s.alternatives.join(', ')} %)`;
     case 'smic_threshold': return `${s.low} % jusqu’à ${s.smicMultiple} SMIC, sinon ${s.high} %`;
     case 'effectif_threshold': return `${s.lt50} % (< 50 salariés) / ${s.gte50} % (≥ 50)`;
     case 'variable': return 'variable (contrat)';

@@ -235,3 +235,35 @@ describe('retenues après cotisations (titres-restaurant…)', () => {
     expect(payslipFromRaw(r).netAdjustments).toEqual([ticket]);
   });
 });
+
+describe('taux réduits maladie / allocations familiales (supprimés en 2026 sauf exonérations)', () => {
+  const rateOf = (r: Raw, label: string, rate: number) => {
+    const l = line(r, label);
+    l.employerRate = rate;
+    l.employerAmount = cents((GROSS * rate) / 100);
+  };
+  const flagged = (r: Raw, code: string) =>
+    run(r).findings.some((f) => f.code === 'TAUX_INCORRECT' && f.canonical === code);
+
+  it('le taux plein est la règle en 2026', () => {
+    const r = raw();
+    rateOf(r, 'Sécurité sociale - Maladie Maternité Invalidité Décès', 13);
+    rateOf(r, 'Allocations familiales', 5.25);
+    expect(flagged(r, 'MALADIE')).toBe(false);
+    expect(flagged(r, 'ALLOCATIONS_FAMILIALES')).toBe(false);
+  });
+
+  it('le taux réduit reste accepté (certaines exonérations)', () => {
+    const r = raw();
+    rateOf(r, 'Sécurité sociale - Maladie Maternité Invalidité Décès', 7);
+    rateOf(r, 'Allocations familiales', 3.45);
+    expect(flagged(r, 'MALADIE')).toBe(false);
+    expect(flagged(r, 'ALLOCATIONS_FAMILIALES')).toBe(false);
+  });
+
+  it('un autre taux est toujours signalé', () => {
+    const r = raw();
+    rateOf(r, 'Sécurité sociale - Maladie Maternité Invalidité Décès', 10);
+    expect(flagged(r, 'MALADIE')).toBe(true);
+  });
+});
