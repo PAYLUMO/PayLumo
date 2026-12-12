@@ -19,6 +19,8 @@ export type FindingCode =
   | 'SMIC_NON_RESPECTE'
   | 'PLAFOND_DEPASSE'
   | 'PERIODE_NON_COUVERTE'
+  /** ce que le client a indiqué diffère de ce que montre le bulletin. */
+  | 'DECLARATION_DIFFERENTE'
   | 'LECTURE_INCOMPLETE';
 
 export type FindingScope = ContribCategory | 'BRUT' | 'NET' | 'GENERAL';

@@ -98,6 +98,23 @@ export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): Ana
     });
   }
 
+  // Le client a indiqué « hors Alsace-Moselle » mais le bulletin porte la cotisation locale.
+  if (
+    payslip.declared?.regime === 'general' &&
+    payslip.contributions.some((c) => c.canonical === 'MALADIE_ALSACE_MOSELLE')
+  ) {
+    findings.push({
+      id: 'declaration:alsace-moselle',
+      code: 'DECLARATION_DIFFERENTE',
+      severity: 'avertissement',
+      scope: 'GENERAL',
+      title: 'Régime Alsace-Moselle : votre réponse et le bulletin diffèrent',
+      detail:
+        'Vous avez indiqué ne pas relever du régime d’Alsace-Moselle, mais le bulletin comporte une cotisation maladie locale. ' +
+        'L’un des deux est à vérifier : votre lieu de travail ou de rattachement, ou la ligne du bulletin.',
+    });
+  }
+
   for (const check of CHECKS) {
     try {
       findings.push(...check(ctx));

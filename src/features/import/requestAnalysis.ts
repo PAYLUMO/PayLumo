@@ -6,6 +6,7 @@
 
 import type { StoredAnalysis } from '@shared/analysis/types';
 import type { ReviewDocument } from '@shared/analysis/documentReview';
+import type { Declared } from '@shared/parsing/declared';
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
 
@@ -34,6 +35,8 @@ export async function requestAnalysis(
   file: File,
   conventionLabel?: string | null,
   documents: ReviewDocument[] = [],
+  /** précisions facultatives du client (effectif, Alsace-Moselle). */
+  declared: Declared = {},
 ): Promise<AnalyzeOutcome> {
   let pdfBase64: string;
   try {
@@ -47,6 +50,8 @@ export async function requestAnalysis(
     pdf: pdfBase64,
     fileName: file.name,
     convention: conventionLabel || null,
+    effectif: declared.effectifBand ?? null,
+    regime: declared.regime ?? null,
     documents: documents.map(({ kind, fileName, text, truncated }) => ({ kind, fileName, text, truncated })),
   });
   if (body.length > MAX_BODY_CHARS) {

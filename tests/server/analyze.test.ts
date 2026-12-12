@@ -86,6 +86,14 @@ describe('POST /api/analyze', () => {
     expect(await res.json()).toEqual({ error: 'busy' });
   });
 
+  it('précisions du client : valeurs prévues transmises, autres ignorées', async () => {
+    runAnalysis.mockResolvedValue({ id: 'a_x' });
+    await analyze({ code: CODE, pdf: PDF_B64, effectif: '11-49', regime: 'alsace-moselle' });
+    await analyze({ code: CODE, pdf: PDF_B64, effectif: 'beaucoup', regime: 42 });
+    expect(runAnalysis.mock.calls[0][4]).toEqual({ effectifBand: '11-49', regime: 'alsace-moselle' });
+    expect(runAnalysis.mock.calls[1][4]).toEqual({});
+  });
+
   it('PDF non fourni → 400', async () => {
     const res = await analyze({ code: CODE });
     expect(res.status).toBe(400);

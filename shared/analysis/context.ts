@@ -146,6 +146,8 @@ export function expectedBase(kind: AssietteKind, ctx: AnalysisContext): number |
       return Math.min(gross, 4 * pmss);
     case 'chomage':
       return Math.min(gross, 4 * pmss);
+    case 'fnal':
+      return ctx.effectif === 'lt50' ? tr.t1 : ctx.effectif === 'gte50' ? gross : null;
     case 'csg':
       return ctx.payslip.csgCrds?.base?.value ?? Math.round(gross * 0.9825 * 100) / 100;
     case 'none':

@@ -125,6 +125,8 @@ export interface Payslip {
     name?: string;
     convention?: string;
     effectifTranche?: 'lt50' | 'gte50' | 'inconnu';
+    /** déclaré par le client : moins de 11, 11 à 49, 50 et plus. */
+    effectifBand?: 'lt11' | '11-49' | 'gte50';
   };
 
   // Aucune donnée identifiant le salarié n'est conservée (ni nom, ni adresse, ni
@@ -139,6 +141,9 @@ export interface Payslip {
     /** jours de la convention de forfait annuel en jours (cadre autonome), jamais un montant. */
     forfaitJours?: number;
   };
+
+  /** précisions données par le client avant l'analyse (priment sur la lecture). */
+  declared?: { effectifBand?: 'lt11' | '11-49' | 'gte50'; regime?: SocialRegime };
 
   period: Valued<{ month: number; year: number }>;
   payDate?: Valued<string>;

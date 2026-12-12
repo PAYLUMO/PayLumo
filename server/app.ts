@@ -18,6 +18,7 @@ import { runAnalysis, BusyError, TransientError, UnreadableError } from './analy
 import { findConventionByLabel } from '../shared/data/conventions.js';
 import { MAX_DOC_CHARS, type ReviewDocument } from '../shared/analysis/documentReview.js';
 import type { DocSource } from '../shared/extraction.js';
+import { parseDeclared } from '../shared/parsing/declared.js';
 
 const MAX_PDF_BYTES = (Number(process.env.MAX_PDF_MB) || 8) * 1024 * 1024;
 const RATE_LIMIT_PER_HOUR = Number(process.env.RATE_LIMIT_PER_HOUR) || 30;
@@ -113,6 +114,8 @@ app.post('/api/analyze', async (c) => {
     fileName?: unknown;
     convention?: unknown;
     documents?: unknown;
+    effectif?: unknown;
+    regime?: unknown;
   };
   try {
     body = await c.req.json();
@@ -136,7 +139,7 @@ app.post('/api/analyze', async (c) => {
       : null;
 
   try {
-    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents);
+    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents, parseDeclared(body.effectif, body.regime));
     return c.json(analysis);
   } catch (err) {
     if (err instanceof BusyError) {

@@ -16,6 +16,7 @@ import { getNodePdfjs } from './localPdf.js';
 import { extractPdfText } from '../shared/parsing/pdf-core.js';
 import { extractPayslip } from '../shared/parsing/extract.js';
 import { payslipFromRaw } from '../shared/parsing/fromRaw.js';
+import { applyDeclared, type Declared } from '../shared/parsing/declared.js';
 import { analyzePayslip } from '../shared/analysis/engine.js';
 import type { StoredAnalysis } from '../shared/analysis/types.js';
 import type { Payslip } from '../shared/parsing/model.js';
@@ -37,7 +38,9 @@ function buildStored(
   reader: 'ai' | 'local',
   fileName: string,
   conventionLabel?: string | null,
+  declared?: Declared,
 ): StoredAnalysis {
+  payslip = applyDeclared(payslip, declared);
   const result = analyzePayslip(payslip, { conventionLabel });
   const { month, year } = payslip.period.value;
   const periode = month && year ? `${MONTH_NAMES[month - 1]} ${year}` : 'Période inconnue';
@@ -83,17 +86,19 @@ async function runReview(
  * @param fileName  pour l'étiquette de l'analyse
  * @param conventionLabel libellé de convention choisi par l'utilisateur, le cas échéant
  * @param documents convention collective / accord d'entreprise joints (texte déjà extrait)
+ * @param declared précisions du client (effectif, Alsace-Moselle) ; elles priment sur la lecture
  */
 export async function runAnalysis(
   pdfBase64: string,
   fileName: string,
   conventionLabel?: string | null,
   documents: ReviewDocument[] = [],
+  declared?: Declared,
 ): Promise<StoredAnalysis> {
   // La relecture part en parallèle de la lecture du bulletin : le délai total
   // reste celui de la plus lente, pas la somme.
   const review = documents.length > 0 ? runReview(pdfBase64, documents) : null;
-  const stored = await readAndAnalyze(pdfBase64, fileName, conventionLabel);
+  const stored = await readAndAnalyze(pdfBase64, fileName, conventionLabel, declared);
   if (review) stored.documentReview = await review;
   return stored;
 }
@@ -102,6 +107,7 @@ async function readAndAnalyze(
   pdfBase64: string,
   fileName: string,
   conventionLabel?: string | null,
+  declared?: Declared,
 ): Promise<StoredAnalysis> {
   const pdfBytes = Buffer.from(pdfBase64, 'base64');
 
@@ -109,27 +115,27 @@ async function readAndAnalyze(
   try {
     const raw = await extractWithClaude(pdfBase64);
     if (!raw.isPayslip) throw new UnreadableError('le document ne semble pas être un bulletin de paie');
-    const stored = buildStored(payslipFromRaw(raw), 'ai', fileName, conventionLabel);
+    const stored = buildStored(payslipFromRaw(raw), 'ai', fileName, conventionLabel, declared);
     if (!stored.result.summary.canAnalyze) {
       // l'IA a répondu mais l'extraction est trop pauvre pour analyser
-      return await tryLocalOrFail(pdfBytes, fileName, conventionLabel);
+      return await tryLocalOrFail(pdfBytes, fileName, conventionLabel, declared);
     }
     return stored;
   } catch (err) {
     if (err instanceof UnreadableError) {
       // l'IA affirme que ce n'est pas un bulletin — tenter quand même le local
-      return await tryLocalOrFail(pdfBytes, fileName, conventionLabel);
+      return await tryLocalOrFail(pdfBytes, fileName, conventionLabel, declared);
     }
     // saturation : surtout pas de repli sur la lecture locale, moins fiable
     if (err instanceof ClaudeBusyError) throw new BusyError(err.message);
     if (err instanceof ClaudeRefusalError) {
-      return await tryLocalOrFail(pdfBytes, fileName, conventionLabel);
+      return await tryLocalOrFail(pdfBytes, fileName, conventionLabel, declared);
     }
     if (err instanceof ClaudeUnusableError) {
       // panne transitoire probable (5xx, timeout, quota) → essayer le local ;
       // si le local échoue aussi, on renvoie une erreur transitoire (réessai gratuit)
       try {
-        return await requireAnalyzable(await readLocal(pdfBytes), fileName, conventionLabel);
+        return await requireAnalyzable(await readLocal(pdfBytes), fileName, conventionLabel, declared);
       } catch {
         throw new TransientError(err.message);
       }
@@ -142,9 +148,10 @@ async function tryLocalOrFail(
   pdfBytes: Uint8Array,
   fileName: string,
   conventionLabel?: string | null,
+  declared?: Declared,
 ): Promise<StoredAnalysis> {
   try {
-    return await requireAnalyzable(await readLocal(pdfBytes), fileName, conventionLabel);
+    return await requireAnalyzable(await readLocal(pdfBytes), fileName, conventionLabel, declared);
   } catch (e) {
     if (e instanceof UnreadableError) throw e;
     throw new UnreadableError('lecture impossible (PDF non textuel ou mise en page non reconnue)');
@@ -155,8 +162,9 @@ async function requireAnalyzable(
   payslip: Payslip,
   fileName: string,
   conventionLabel?: string | null,
+  declared?: Declared,
 ): Promise<StoredAnalysis> {
-  const stored = buildStored(payslip, 'local', fileName, conventionLabel);
+  const stored = buildStored(payslip, 'local', fileName, conventionLabel, declared);
   if (!stored.result.summary.canAnalyze) {
     throw new UnreadableError('informations insuffisantes pour analyser ce bulletin');
   }

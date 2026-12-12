@@ -114,6 +114,7 @@ function baseFor(kind: AssietteKind, gross: number): number {
       return Math.min(gross, 4 * PMSS);
     case 'csg':
       return csgBase(gross);
+    case 'fnal':
     case 'none':
       return 0;
   }

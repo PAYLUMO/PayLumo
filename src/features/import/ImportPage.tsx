@@ -29,9 +29,12 @@ import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
 import { requestAnalysis } from './requestAnalysis';
 import { waitInLine } from './waitInLine';
+import { parseDeclared, type Declared } from '@shared/parsing/declared';
 
 const CODE_KEY = 'paylumo.accessCode';
 const CONVENTION_KEY = 'paylumo.convention';
+const EFFECTIF_KEY = 'paylumo.effectif';
+const REGIME_KEY = 'paylumo.regime';
 const CONVENTIONS_SORTED = [...CONVENTIONS].sort((a, b) => a.label.localeCompare(b.label, 'fr'));
 
 type Phase =
@@ -60,6 +63,17 @@ function readStoredConvention(): string {
   }
 }
 
+function readStored(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+const selectCx =
+  'mt-1 w-full rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--surface))] px-3 py-2 text-sm focus:outline focus:outline-2 focus:outline-brand-500';
+
 export function ImportPage() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -71,6 +85,10 @@ export function ImportPage() {
   const [docLoading, setDocLoading] = useState<DocSource | null>(null);
   const [docErrors, setDocErrors] = useState<Partial<Record<DocSource, string>>>({});
   const [accepted, setAccepted] = useState(false);
+  // précisions facultatives : vides = « je ne sais pas », l'IA déduit du bulletin
+  const [effectif, setEffectif] = useState(() => readStored(EFFECTIF_KEY));
+  const [regime, setRegime] = useState(() => readStored(REGIME_KEY));
+  const declared: Declared = parseDeclared(effectif, regime);
   const [params] = useSearchParams();
   // aucune offre cochée d'avance : seule celle choisie sur l'accueil est reprise
   const [offer, setOffer] = useState<OfferId | null>(() =>
@@ -143,7 +161,7 @@ export function ImportPage() {
       const tailored = await tailorDocuments(toAttach, file);
       leftQueue.current = false;
       const outcome = await waitInLine(
-        () => requestAnalysis(code.trim(), toSend, convention || null, tailored),
+        () => requestAnalysis(code.trim(), toSend, convention || null, tailored, declared),
         { onWait: setQueued, cancelled: () => leftQueue.current },
       );
       setQueued(null);
@@ -152,6 +170,10 @@ export function ImportPage() {
           sessionStorage.setItem(CODE_KEY, code.trim());
           if (convention) localStorage.setItem(CONVENTION_KEY, convention);
           else localStorage.removeItem(CONVENTION_KEY);
+          for (const [k, v] of [[EFFECTIF_KEY, effectif], [REGIME_KEY, regime]] as const) {
+            if (v) localStorage.setItem(k, v);
+            else localStorage.removeItem(k);
+          }
         } catch {
           /* ignore */
         }
@@ -161,7 +183,7 @@ export function ImportPage() {
       }
       setPhase({ s: 'error', message: outcome.message, file });
     },
-    [code, convention, docs, offer, navigate, setCurrent],
+    [code, convention, docs, offer, effectif, regime, navigate, setCurrent],
   );
 
   const loadExample = useCallback(
@@ -352,6 +374,36 @@ export function ImportPage() {
               bulletin lui-même.
             </span>
           </label>
+
+          <details className="rounded-xl border border-[rgb(var(--border))] p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              Précisions <span className="font-normal text-muted">(facultatif, pour des contrôles plus justes)</span>
+            </summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-medium">
+                Effectif de l’entreprise
+                <select value={effectif} onChange={(e) => setEffectif(e.target.value)} className={selectCx}>
+                  <option value="">Je ne sais pas</option>
+                  <option value="lt11">Moins de 11 salariés</option>
+                  <option value="11-49">De 11 à 49 salariés</option>
+                  <option value="gte50">50 salariés ou plus</option>
+                </select>
+              </label>
+              <label className="block text-sm font-medium">
+                Travaillez-vous en Alsace-Moselle ?
+                <select value={regime} onChange={(e) => setRegime(e.target.value)} className={selectCx}>
+                  <option value="">Je ne sais pas</option>
+                  <option value="alsace-moselle">Oui (Bas-Rhin, Haut-Rhin, Moselle)</option>
+                  <option value="general">Non</option>
+                </select>
+              </label>
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Votre réponse remplace ce que PayLumo déduit du bulletin. Elle sert à choisir les bons taux
+              (par exemple le FNAL selon l’effectif, la cotisation maladie locale en Alsace-Moselle).
+              En cas de doute, laissez « Je ne sais pas ».
+            </p>
+          </details>
 
           {offer === 'complet' && (
             <div className="space-y-2">

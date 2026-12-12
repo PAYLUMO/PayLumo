@@ -24,6 +24,7 @@ export type AssietteKind =
   | 'tranche_B' // 1 → 4 PMSS
   | 'tranche_AB' // 0 → 4 PMSS
   | 'chomage' // 0 → 4 PMSS
+  | 'fnal' // < 50 salariés : tranche 1 ; ≥ 50 : totalité ; effectif inconnu : non contrôlé
   | 'csg' // 98,25 % du brut (dans la limite de 4 PASS) + part patronale prévoyance
   | 'none'; // forfaitaire / variable / non modélisé
 
@@ -266,7 +267,7 @@ export const RATES_2026: RateRef[] = [
     code: 'FNAL',
     category: 'AUTRES',
     label: 'FNAL — Fonds national d’aide au logement',
-    assiette: 'brut_total',
+    assiette: 'fnal',
     employer: { kind: 'effectif_threshold', lt50: 0.1, gte50: 0.5 },
     tolerancePoints: 0.02,
     note: 'Employeurs < 50 salariés : 0,10 % sur la tranche 1. À partir de 50 : 0,50 % sur la totalité.',

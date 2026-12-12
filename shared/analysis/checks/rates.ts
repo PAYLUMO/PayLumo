@@ -435,6 +435,8 @@ function assietteLabel(kind: RateRef['assiette']): string {
       return 'le salaire dans la limite de 4 plafonds';
     case 'csg':
       return '98,25 % du brut';
+    case 'fnal':
+      return 'la tranche 1 (moins de 50 salariés) ou la totalité du salaire (50 et plus)';
     case 'none':
       return 'assiette spécifique';
   }
