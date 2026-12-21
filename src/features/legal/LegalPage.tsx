@@ -253,7 +253,7 @@ export function Conditions() {
       <p>
         PayLumo est un outil en ligne d’aide à la <strong>lecture</strong> et à la{' '}
         <strong>vérification indicative</strong> des bulletins de paie français, par comparaison
-        avec le <strong>barème légal 2026</strong>. L’utilisation du service vaut acceptation des
+        avec le <strong>barème légal en vigueur à la date du bulletin</strong>. L’utilisation du service vaut acceptation des
         présentes conditions.
       </p>
 
@@ -279,7 +279,7 @@ export function Conditions() {
       <ul>
         <li>peut comporter des erreurs (mauvaise lecture du document, cas non couverts) ;</li>
         <li>
-          compare vos taux et cotisations au <strong>barème légal 2026</strong> : votre{' '}
+          compare vos taux et cotisations au <strong>barème légal en vigueur à la date du bulletin</strong> : votre{' '}
           <strong>convention collective</strong> peut être renseignée ou détectée pour situer
           l’analyse, mais elle ne modifie aucun de ces calculs — un écart signalé n’est pas
           nécessairement une erreur, il peut s’expliquer par votre convention collective, un{' '}

@@ -1,6 +1,6 @@
 /**
  * Contenus pédagogiques — « à quoi sert chaque cotisation ? ».
- * Rédigés en langage clair, millésime 2026.
+ * Rédigés en langage clair, millésimes 2026-2027.
  */
 
 import type { ContribCategory } from '../parsing/model.js';
@@ -111,7 +111,7 @@ export const EXPLAIN: Partial<Record<CanonicalCode, CotisationExplain>> = {
     title: 'Assurance vieillesse plafonnée',
     short: 'Ouvre vos droits à la retraite de base, sur la part du salaire jusqu’au plafond.',
     details:
-      'C’est le cœur de la retraite de base du régime général. Elle est calculée sur la fraction du salaire inférieure au plafond de la Sécurité sociale (4 005 € par mois en 2026). Part salariale 6,90 %, part patronale 8,55 %. C’est cette cotisation qui valide vos trimestres et détermine votre salaire annuel moyen.',
+      'C’est le cœur de la retraite de base du régime général. Elle est calculée sur la fraction du salaire inférieure au plafond de la Sécurité sociale (4 005 € par mois en 2026, 4 075 € en 2027). Part salariale 6,90 %, part patronale 8,55 %. C’est cette cotisation qui valide vos trimestres et détermine votre salaire annuel moyen.',
   },
   VIEILLESSE_DEPLAFONNEE: {
     title: 'Assurance vieillesse déplafonnée',
@@ -165,7 +165,7 @@ export const EXPLAIN: Partial<Record<CanonicalCode, CotisationExplain>> = {
     title: 'Assurance chômage',
     short: 'Vous verse une allocation si vous perdez votre emploi.',
     details:
-      'Financée uniquement par l’employeur depuis 2018 (4,00 % en 2026, dans la limite de 4 plafonds). Elle ouvre droit, sous conditions d’affiliation, à l’allocation d’aide au retour à l’emploi (ARE) versée par France Travail, ainsi qu’à l’accompagnement dans la recherche d’emploi.',
+      'Financée uniquement par l’employeur depuis 2018 (4,00 % actuellement, dans la limite de 4 plafonds). Elle ouvre droit, sous conditions d’affiliation, à l’allocation d’aide au retour à l’emploi (ARE) versée par France Travail, ainsi qu’à l’accompagnement dans la recherche d’emploi.',
   },
   AGS: {
     title: 'AGS — Association pour la gestion du régime de garantie des créances des salariés',

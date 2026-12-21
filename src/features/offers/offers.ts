@@ -44,7 +44,7 @@ export const OFFERS: Record<OfferId, Offer> = {
     unit: '1 bulletin',
     pitch: 'Comprendre et contrôler votre mois.',
     features: [
-      'Taux de cotisations comparés au barème légal 2026',
+      'Taux de cotisations comparés au barème légal en vigueur',
       'SMIC, calculs et passage du brut au net contrôlés',
       'Chaque ligne expliquée simplement',
       'Net imposable et repères pour vos déclarations',

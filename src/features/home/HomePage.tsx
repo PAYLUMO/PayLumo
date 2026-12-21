@@ -18,8 +18,8 @@ function isStaleChunkError(err: unknown): boolean {
 const FEATURES = [
   {
     icon: FileSearch,
-    title: 'Taux vérifiés (2026)',
-    text: 'Chaque taux est comparé au barème légal en vigueur en 2026.',
+    title: 'Taux vérifiés (2026 et 2027)',
+    text: 'Chaque taux est comparé au barème légal en vigueur à la date du bulletin.',
   },
   {
     icon: ShieldCheck,
@@ -71,7 +71,7 @@ export function HomePage() {
         </h1>
         <p className="mt-2 max-w-lg text-sm text-muted sm:text-base">
           Importez votre fiche de paie au format PDF. PayLumo la décompose, explique chaque
-          cotisation et signale les erreurs potentielles en comparant les taux au barème 2026.
+          cotisation et signale les erreurs potentielles en comparant les taux au barème de sa date.
         </p>
         <Link to="/analyser" className="mt-6">
           <Button size="lg">
@@ -161,7 +161,7 @@ export function HomePage() {
         <p>
           <strong className="text-[rgb(var(--text))]">Information, pas conseil.</strong> PayLumo
           explique votre fiche et compare les taux au <strong className="text-[rgb(var(--text))]">barème
-          légal 2026</strong>. Pour toute confirmation, votre gestionnaire de paie ou un
+          légal en vigueur à la date du bulletin</strong>. Pour toute confirmation, votre gestionnaire de paie ou un
           expert-comptable est le bon interlocuteur.
         </p>
       </Card>

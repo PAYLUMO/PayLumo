@@ -8,7 +8,7 @@
  * entrée avec sa date d'effet ; l'ancienne reste valable avant cette date.
  *
  * Les valeurs elles-mêmes vivent dans `params.ts`, `rates2026.ts` et `pasGrid.ts`
- * (millésime 2026). Ce module ajoute la période, la source et l'état de
+ * (base 2026 ; les nouveautés 2027 sont ajoutées à côté). Ce module ajoute la période, la source et l'état de
  * validation. Pour l'année suivante : ajouter les entrées, ne rien effacer.
  *
  * `validated: null` = valeur relevée sur des sources officielles mais pas encore
@@ -17,7 +17,13 @@
 
 import { PASS, PMSS, SMIC_2026, type SmicPeriod } from './params.js';
 import { RATES_2026, type RateRef } from './rates2026.js';
-import { PAS_GRID, PAS_GRID_EFFECTIVE_FROM, PAS_GRID_TOP_RATE } from './pasGrid.js';
+import {
+  PAS_GRID,
+  PAS_GRID_2027,
+  PAS_GRID_2027_EFFECTIVE_FROM,
+  PAS_GRID_EFFECTIVE_FROM,
+  PAS_GRID_TOP_RATE,
+} from './pasGrid.js';
 
 export interface Validation {
   by: string;
@@ -55,11 +61,21 @@ export interface Referentiel {
 }
 
 const END_2026 = '2026-12-31';
+const END_2027 = '2027-12-31';
+
+/**
+ * Alsace-Moselle : 1,3 % → 1,5 % au 1er avril 2027 (conseil d'administration du
+ * Régime local, 17 décembre 2026, rapporté par la presse, pas encore publié sur
+ * regime-local.fr). L'ancien taux reste accepté tant que ce n'est pas confirmé.
+ */
+const RATES_FROM_APRIL_2027: RateRef[] = RATES_2026.map((r) =>
+  r.code === 'MALADIE_ALSACE_MOSELLE' ? { ...r, employee: { kind: 'either', standard: 1.5, alternatives: [1.3] } } : r,
+);
 
 const SMIC_SOURCES = [
   'Revalorisation annuelle du 1er janvier 2026',
   'Revalorisation automatique du 1er juin 2026',
-  'Décret n° 2026-1082 du 25 novembre 2026 (JO du 26) — relèvement anticipé',
+  'Décret n° 2026-1082 du 25 novembre 2026 (JO du 26) — relèvement anticipé, maintenu au 1er janvier 2027 (Conseil des ministres du 17 décembre 2026)',
 ];
 
 export const REFERENTIEL: Referentiel = {
@@ -72,6 +88,14 @@ export const REFERENTIEL: Referentiel = {
       source: 'Arrêté du 22 décembre 2025 (plafond de la Sécurité sociale 2026)',
       validated: null,
     },
+    {
+      from: '2027-01-01',
+      until: END_2027,
+      pmss: 4075,
+      pass: 48900,
+      source: 'Arrêté du 18 novembre 2026 (JO du 28) — https://www.legifrance.gouv.fr/loda/id/JORFTEXT000055159295',
+      validated: null,
+    },
   ],
   smic: SMIC_2026.map((s, i) => ({ ...s, source: SMIC_SOURCES[i] ?? 'À renseigner', validated: null })),
   rates: [
@@ -82,14 +106,36 @@ export const REFERENTIEL: Referentiel = {
       source: 'BOSS, URSSAF, Agirc-Arrco (Chiffr’Agirc-Arrco 2026) — détail ligne par ligne : voir RATE_SOURCES',
       validated: null,
     },
+    {
+      from: '2027-01-01',
+      until: '2027-03-31',
+      rates: RATES_2026,
+      source: 'Taux 2026 reconduits : aucun changement trouvé au 21 décembre 2026 (AGS 2027 non annoncé)',
+      validated: null,
+    },
+    {
+      from: '2027-04-01',
+      until: END_2027,
+      rates: RATES_FROM_APRIL_2027,
+      source: 'Taux 2026 reconduits, sauf cotisation Alsace-Moselle (1,5 %)',
+      validated: null,
+    },
   ],
   pasGrids: [
     {
       from: PAS_GRID_EFFECTIVE_FROM,
-      until: END_2026,
+      until: '2027-02-28',
       grid: PAS_GRID,
       topRate: PAS_GRID_TOP_RATE,
       source: 'BOFiP BOI-BAREME-000037 (version du 07/04/2026), métropole',
+      validated: null,
+    },
+    {
+      from: PAS_GRID_2027_EFFECTIVE_FROM,
+      until: END_2027,
+      grid: PAS_GRID_2027,
+      topRate: PAS_GRID_TOP_RATE,
+      source: 'Loi de finances 2027, T.A. n° 413, article 2 (métropole) — date d’effet à confirmer à la promulgation',
       validated: null,
     },
   ],
@@ -123,6 +169,20 @@ export function resolveAt(date: string, ref: Referentiel = REFERENTIEL): Resolve
   const rates = entryAt(ref.rates, date);
   if (!plafond || !smic || !rates) return null;
   return { date, plafond, smic, rates, pas: entryAt(ref.pasGrids, date) };
+}
+
+/** Années pour lesquelles le référentiel a un plafond, dans l'ordre. */
+export function coveredYears(ref: Referentiel = REFERENTIEL): number[] {
+  return [...new Set(ref.plafonds.map((p) => Number(p.from.slice(0, 4))))].sort((a, b) => a - b);
+}
+
+/**
+ * Valeurs à afficher ou à utiliser « aujourd'hui » (calculateurs, écrans
+ * d'information). Au-delà de la dernière année connue : les dernières valeurs.
+ */
+export function currentReferential(date: string = new Date().toISOString().slice(0, 10)): ResolvedReferentiel {
+  const last = coveredYears().at(-1)!;
+  return resolveAt(date) ?? resolveAt(`${last}-12-31`)!;
 }
 
 export type PeriodResolution =

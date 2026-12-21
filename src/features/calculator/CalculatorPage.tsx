@@ -12,7 +12,7 @@ import {
   type NetKind,
 } from '@shared/calc/grossNet';
 import { PAS_GRID_EFFECTIVE_FROM } from '@shared/data/pasGrid';
-import { PMSS, smicAt } from '@shared/data/params';
+import { currentReferential } from '@shared/data/referentiel';
 
 type Mode = 'gross' | 'net';
 type Period = 'month' | 'year';
@@ -115,7 +115,9 @@ export function CalculatorPage() {
     [grossMonthly, calc],
   );
 
-  const smicGross = smicAt(new Date().toISOString().slice(0, 10)).mensuel151_67;
+  const now = currentReferential();
+  const year = now.date.slice(0, 4);
+  const smicGross = now.smic.mensuel151_67;
   const table = useMemo(
     () =>
       [smicGross, ...TABLE_GROSS].map((g) => {
@@ -139,7 +141,7 @@ export function CalculatorPage() {
           Calculateur brut ↔ net
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Passez du brut au net, ou du net au brut, avec les cotisations légales 2026 et le
+          Passez du brut au net, ou du net au brut, avec les cotisations légales {year} et le
           prélèvement à la source. Gratuit, calculé sur votre appareil — rien n’est envoyé.
         </p>
       </div>
@@ -243,13 +245,13 @@ export function CalculatorPage() {
               />
               <p className="mt-1.5 text-xs text-muted">
                 ~22 % pour un non-cadre, ~25 % pour un cadre sont des repères courants — ajustez
-                librement selon votre situation. Pour le détail du barème légal 2026, choisissez
+                librement selon votre situation. Pour le détail du barème légal {year}, choisissez
                 « Calcul détaillé ».
               </p>
             </div>
           ) : (
             <p className="mt-1.5 text-xs text-muted">
-              Détail du barème légal 2026 (retraite, CSG/CRDS…) — identique pour cadres et
+              Détail du barème légal {year} (retraite, CSG/CRDS…) — identique pour cadres et
               non-cadres depuis 2019, voir « Comment lire ce calcul ».
             </p>
           )}
@@ -381,7 +383,7 @@ export function CalculatorPage() {
 
       <Card>
         <SectionTitle hint={calcMode === 'flat' ? `taux ${formatPercent(chargeRateNum)}` : 'calcul détaillé'}>
-          Brut → net, repères 2026
+          Brut → net, repères {year}
         </SectionTitle>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[19rem] text-sm">
@@ -419,9 +421,9 @@ export function CalculatorPage() {
           Deux façons de calculer les cotisations salariales. Le <strong className="text-[rgb(var(--text))]">
           taux de charges</strong> applique directement un pourcentage que vous choisissez au
           salaire brut — rapide, mais approximatif. Le <strong className="text-[rgb(var(--text))]">
-          calcul détaillé</strong> reprend le barème légal 2026 de PayLumo, ligne par ligne :
+          calcul détaillé</strong> reprend le barème légal {year} de PayLumo, ligne par ligne :
           retraite de base (6,90 % jusqu’au plafond mensuel de la Sécurité sociale,{' '}
-          {formatEuro(PMSS, 0)}, puis 0,40 % sur tout le salaire), retraite complémentaire
+          {formatEuro(now.plafond.pmss, 0)}, puis 0,40 % sur tout le salaire), retraite complémentaire
           Agirc-Arrco et contributions d’équilibre, et CSG/CRDS (9,7 % calculés sur 98,25 % du
           brut).
         </p>

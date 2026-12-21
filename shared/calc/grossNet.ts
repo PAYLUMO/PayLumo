@@ -1,9 +1,9 @@
 /**
- * Calcul brut ↔ net à partir du barème légal 2026 de PayLumo (`rates2026`).
+ * Calcul brut ↔ net à partir du référentiel de PayLumo, aux valeurs en vigueur à `date`.
  *
  * Ce qui est calculé : les cotisations salariales LÉGALES (retraite de base,
  * Agirc-Arrco, CEG/CET, APEC pour un cadre, CSG/CRDS) sur les bases et plafonds
- * 2026, puis le prélèvement à la source (taux par défaut de la grille officielle,
+ * de la période, puis le prélèvement à la source (taux par défaut de la grille officielle,
  * ou taux saisi par l'utilisateur).
  *
  * Ce qui ne l'est PAS : mutuelle et prévoyance (saisies à part), convention
@@ -12,8 +12,9 @@
  * imposable. C'est donc une estimation, pas le net exact d'un bulletin.
  */
 
-import { CSG_ABATTEMENT, CSG_ABATTEMENT_PLAFOND, PMSS, tranches } from '../data/params.js';
-import { RATES_2026, rateByCode, type AssietteKind } from '../data/rates2026.js';
+import { CSG_ABATTEMENT, tranches } from '../data/params.js';
+import { currentReferential, type ResolvedReferentiel } from '../data/referentiel.js';
+import type { AssietteKind, RateRef } from '../data/rates2026.js';
 import { neutralPasRate } from '../data/pasGrid.js';
 import { roundCents } from '../lib/money.js';
 
@@ -24,6 +25,8 @@ function clamp(n: number, lo: number, hi: number): number {
 export type Statut = 'cadre' | 'non-cadre';
 
 export interface CalcInput {
+  /** date du calcul (ISO) ; par défaut aujourd'hui. */
+  date?: string;
   /** salaire brut mensuel (€). */
   grossMonthly: number;
   statut: Statut;
@@ -68,13 +71,13 @@ interface Rule {
   reintegrated: boolean;
 }
 
-const RULES: Record<Statut, Rule[]> = {
-  cadre: buildRules('cadre'),
-  'non-cadre': buildRules('non-cadre'),
-};
+/** Taux par défaut de la grille en vigueur à la date du calcul. */
+function neutralRate(netTaxable: number, at: ResolvedReferentiel): number {
+  return at.pas ? neutralPasRate(netTaxable, at.pas.grid, at.pas.topRate) : neutralPasRate(netTaxable);
+}
 
-function buildRules(statut: Statut): Rule[] {
-  return RATES_2026.filter((r) => {
+function buildRules(statut: Statut, rates: RateRef[]): Rule[] {
+  return rates.filter((r) => {
     if (r.employee?.kind !== 'fixed' || r.employee.rate <= 0) return false;
     if (r.code === 'CSG_CRDS_NON_DEDUCTIBLE') return false; // doublon fusionné de CSG non déd. + CRDS
     if (r.expected?.statut && r.expected.statut !== statut) return false;
@@ -91,13 +94,14 @@ function buildRules(statut: Statut): Rule[] {
 }
 
 /** Assiette CSG/CRDS : 98,25 % du brut dans la limite de 4 PASS, 100 % au-delà. */
-function csgBase(gross: number): number {
-  const cap = CSG_ABATTEMENT_PLAFOND / 12;
+function csgBase(gross: number, at: ResolvedReferentiel): number {
+  const cap = (4 * at.plafond.pass) / 12;
   return Math.min(gross, cap) * (1 - CSG_ABATTEMENT) + Math.max(0, gross - cap);
 }
 
-function baseFor(kind: AssietteKind, gross: number): number {
-  const t = tranches(gross);
+function baseFor(kind: AssietteKind, gross: number, at: ResolvedReferentiel): number {
+  const pmss = at.plafond.pmss;
+  const t = tranches(gross, pmss);
   switch (kind) {
     case 'brut_total':
       return gross;
@@ -111,9 +115,9 @@ function baseFor(kind: AssietteKind, gross: number): number {
       return t.tB;
     case 'tranche_AB':
     case 'chomage':
-      return Math.min(gross, 4 * PMSS);
+      return Math.min(gross, 4 * pmss);
     case 'csg':
-      return csgBase(gross);
+      return csgBase(gross, at);
     case 'fnal':
     case 'none':
       return 0;
@@ -121,12 +125,12 @@ function baseFor(kind: AssietteKind, gross: number): number {
 }
 
 /** Applique les règles ; `lines` est alimenté seulement si fourni (le solveur n'en a pas besoin). */
-function apply(gross: number, rules: Rule[], lines?: CalcLine[]): { total: number; reintegrated: number } {
+function apply(gross: number, rules: Rule[], at: ResolvedReferentiel, lines?: CalcLine[]): { total: number; reintegrated: number } {
   let total = 0;
   let reintegrated = 0;
   for (const r of rules) {
-    if (r.abovePmssOnly && gross <= PMSS) continue;
-    const base = baseFor(r.assiette, gross);
+    if (r.abovePmssOnly && gross <= at.plafond.pmss) continue;
+    const base = baseFor(r.assiette, gross, at);
     if (base <= 0) continue;
     const amount = (base * r.rate) / 100;
     total += amount;
@@ -156,12 +160,13 @@ export function grossToNet(input: CalcInput): CalcResult {
 
   const other = Math.max(0, input.otherDeductions ?? 0);
   const lines: CalcLine[] = [];
-  const { total, reintegrated } = apply(gross, RULES[input.statut], lines);
+  const at = currentReferential(input.date);
+  const { total, reintegrated } = apply(gross, buildRules(input.statut, at.rates.rates), at, lines);
 
   const netBeforeTax = roundCents(gross - total - other);
   const netTaxable = roundCents(netBeforeTax + reintegrated);
   const custom = input.pasRate != null && Number.isFinite(input.pasRate) ? Math.max(0, input.pasRate) : null;
-  const pasRate = custom ?? neutralPasRate(netTaxable);
+  const pasRate = custom ?? neutralRate(netTaxable, at);
   const pas = roundCents((Math.max(0, netTaxable) * pasRate) / 100);
 
   return {
@@ -217,16 +222,17 @@ export function grossFromNet(
   kind: NetKind,
   opts: Omit<CalcInput, 'grossMonthly'>,
 ): number | null {
-  const rules = RULES[opts.statut];
+  const at = currentReferential(opts.date);
+  const rules = buildRules(opts.statut, at.rates.rates);
   const other = Math.max(0, opts.otherDeductions ?? 0);
   const custom = opts.pasRate != null && Number.isFinite(opts.pasRate) ? Math.max(0, opts.pasRate) : null;
 
   return searchGrossForNet(target, (g) => {
-    const { total, reintegrated } = apply(g, rules);
+    const { total, reintegrated } = apply(g, rules, at);
     const nb = g - total - other;
     if (kind === 'beforeTax') return nb;
     const nt = nb + reintegrated;
-    const rate = custom ?? neutralPasRate(nt);
+    const rate = custom ?? neutralRate(nt, at);
     return nb - (Math.max(0, nt) * rate) / 100;
   });
 }
@@ -240,6 +246,8 @@ export function grossFromNet(
 // même à un taux de charges choisi librement, y compris extrême.
 
 export interface FlatCalcInput {
+  /** date du calcul (ISO) ; par défaut aujourd'hui. */
+  date?: string;
   /** salaire brut mensuel (€). */
   grossMonthly: number;
   /** taux de charges salariales total, en % du brut. */
@@ -250,9 +258,9 @@ export interface FlatCalcInput {
   pasRate?: number | null;
 }
 
-function fixedReintegrationRate(): number {
-  const nonDed = rateByCode('CSG_NON_DEDUCTIBLE')?.employee;
-  const crds = rateByCode('CRDS')?.employee;
+function fixedReintegrationRate(at: ResolvedReferentiel): number {
+  const nonDed = at.rates.rates.find((r) => r.code === 'CSG_NON_DEDUCTIBLE')?.employee;
+  const crds = at.rates.rates.find((r) => r.code === 'CRDS')?.employee;
   return (
     (nonDed?.kind === 'fixed' ? nonDed.rate : 2.4) + (crds?.kind === 'fixed' ? crds.rate : 0.5)
   );
@@ -268,10 +276,11 @@ export function grossToNetFlat(input: FlatCalcInput): CalcResult {
   const other = Math.max(0, input.otherDeductions ?? 0);
   const contributions = roundCents((gross * rate) / 100);
   const netBeforeTax = roundCents(gross - contributions - other);
-  const reintegration = roundCents((csgBase(gross) * fixedReintegrationRate()) / 100);
+  const at = currentReferential(input.date);
+  const reintegration = roundCents((csgBase(gross, at) * fixedReintegrationRate(at)) / 100);
   const netTaxable = roundCents(netBeforeTax + reintegration);
   const custom = input.pasRate != null && Number.isFinite(input.pasRate) ? Math.max(0, input.pasRate) : null;
-  const pasRate = custom ?? neutralPasRate(netTaxable);
+  const pasRate = custom ?? neutralRate(netTaxable, at);
   const pas = roundCents((Math.max(0, netTaxable) * pasRate) / 100);
 
   return {
@@ -297,13 +306,14 @@ export function grossFromNetFlat(
   const rate = clamp(opts.chargeRatePct, 0, 100);
   const other = Math.max(0, opts.otherDeductions ?? 0);
   const custom = opts.pasRate != null && Number.isFinite(opts.pasRate) ? Math.max(0, opts.pasRate) : null;
+  const at = currentReferential(opts.date);
 
   return searchGrossForNet(target, (g) => {
     const contributions = (g * rate) / 100;
     const nb = g - contributions - other;
     if (kind === 'beforeTax') return nb;
-    const nt = nb + (csgBase(g) * fixedReintegrationRate()) / 100;
-    const r = custom ?? neutralPasRate(nt);
+    const nt = nb + (csgBase(g, at) * fixedReintegrationRate(at)) / 100;
+    const r = custom ?? neutralRate(nt, at);
     return nb - (Math.max(0, nt) * r) / 100;
   });
 }

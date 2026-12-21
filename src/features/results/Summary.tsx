@@ -132,7 +132,7 @@ export function Summary({ analysis }: { analysis: StoredAnalysis }) {
 
       {canAnalyze && !periodCovered && (
         <p className="mt-4 rounded-xl surface-2 p-3 text-sm text-muted">
-          PayLumo ne compare les taux qu’au <strong>barème légal {referenceYear}</strong>. Ce
+          PayLumo ne connaît pas le barème de cette période. Ce
           bulletin est de <strong>{periodYear}</strong> : vous avez la lecture complète, la
           décomposition du salaire et l’explication de chaque cotisation, mais{' '}
           <strong>les taux ne sont pas vérifiés</strong>.

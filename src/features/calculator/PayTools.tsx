@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { Card } from '@/components/ui';
 import { formatEuro } from '@shared/lib/money';
 import { overtimePay, partialMonthPay, thirteenthMonth } from '@shared/calc/payTools';
-import { DUREE_LEGALE_MENSUELLE, REFERENCE_YEAR } from '@shared/data/params';
+import { DUREE_LEGALE_MENSUELLE } from '@shared/data/params';
 
+const THIS_YEAR = new Date().getFullYear();
 const fieldCx =
   'mt-1 w-full rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--surface))] px-3 py-2 text-sm focus:outline focus:outline-2 focus:outline-brand-500';
 
@@ -66,8 +67,8 @@ export function Overtime() {
 
 export function PartialMonth() {
   const [monthly, setMonthly] = useState('2200');
-  const [from, setFrom] = useState(`${REFERENCE_YEAR}-06-15`);
-  const [to, setTo] = useState(`${REFERENCE_YEAR}-06-30`);
+  const [from, setFrom] = useState(`${THIS_YEAR}-06-15`);
+  const [to, setTo] = useState(`${THIS_YEAR}-06-30`);
   const r = num(monthly) > 0 ? partialMonthPay(num(monthly), from, to) : null;
   return (
     <Tool
@@ -87,8 +88,8 @@ export function PartialMonth() {
 
 export function Thirteenth() {
   const [full, setFull] = useState('2200');
-  const [from, setFrom] = useState(`${REFERENCE_YEAR}-01-01`);
-  const [to, setTo] = useState(`${REFERENCE_YEAR}-12-31`);
+  const [from, setFrom] = useState(`${THIS_YEAR}-01-01`);
+  const [to, setTo] = useState(`${THIS_YEAR}-12-31`);
   const [unpaid, setUnpaid] = useState('0');
   const year = Number(from.slice(0, 4));
   const r = num(full) > 0 ? thirteenthMonth(num(full), year, from, to, num(unpaid)) : null;

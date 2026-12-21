@@ -58,7 +58,7 @@ function Article({ slug }: { slug: string }) {
         </section>
       ))}
       <p className="text-xs text-muted">
-        Informations générales (repères 2026), qui ne remplacent pas votre gestionnaire de paie : votre convention ou un accord peut prévoir d’autres règles.
+        Informations générales (repères 2026 et 2027), qui ne remplacent pas votre gestionnaire de paie : votre convention ou un accord peut prévoir d’autres règles.
       </p>
       <Card className="flex flex-col items-center gap-2 text-center">
         <p className="font-semibold">Et sur votre bulletin à vous ?</p>

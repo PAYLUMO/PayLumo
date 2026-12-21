@@ -50,7 +50,7 @@ describe('comparePas — taux appliqué vs taux par défaut de la grille officie
     for (const period of [
       { month: 4, year: 2026 }, // avant le 1er mai 2026 : autre grille
       { month: 6, year: 2025 },
-      { month: 6, year: 2027 },
+      { month: 6, year: 2028 },
     ]) {
       const raw = load();
       raw.period = period;

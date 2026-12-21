@@ -1,7 +1,6 @@
 import type { Payslip } from '../parsing/model.js';
-import { REFERENCE_YEAR } from '../data/params.js';
 import { buildContext } from './context.js';
-import type { Referentiel } from '../data/referentiel.js';
+import { coveredYears, type Referentiel } from '../data/referentiel.js';
 import { CHECKS, collectPassed } from './checks/index.js';
 import {
   sortFindings,
@@ -12,7 +11,7 @@ import {
 } from './findings.js';
 
 export interface AnalyzeOptions {
-  /** année du référentiel de taux (défaut : la seule disponible). */
+  /** force l'année affichée (tests) ; par défaut celle du bulletin. */
   year?: number;
   /** libellé de convention choisi explicitement par l'utilisateur ; sinon détecté sur le bulletin. */
   conventionLabel?: string | null;
@@ -29,7 +28,7 @@ export interface AnalyzeOptions {
  * un constat `LECTURE_INCOMPLETE`.
  */
 export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): AnalysisResult {
-  const ctx = buildContext(payslip, opts.year ?? REFERENCE_YEAR, {
+  const ctx = buildContext(payslip, opts.year, {
     userConvention: opts.conventionLabel,
     referentiel: opts.referentiel,
   });
@@ -92,7 +91,7 @@ export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): Ana
       scope: 'GENERAL',
       title: `Bulletin ${ctx.periodYear} — taux non comparés`,
       detail:
-        `PayLumo ne connaît que le barème légal ${ctx.referenceYear}. Pour un bulletin de ${ctx.periodYear}, ` +
+        `PayLumo ne connaît que les barèmes légaux ${coveredYears(opts.referentiel).join(' et ')}. Pour un bulletin de ${ctx.periodYear}, ` +
         'seules la lecture du bulletin, la décomposition du salaire et les explications sont affichées ; ' +
         'les taux, les assiettes et le SMIC ne sont pas vérifiés.',
     });

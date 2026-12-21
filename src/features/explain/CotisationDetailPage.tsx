@@ -4,7 +4,8 @@ import { Badge, Card } from '@/components/ui';
 import { formatPercent } from '@shared/lib/money';
 import { CATEGORY_EXPLAIN, explainOf } from '@shared/data/explanations.fr';
 import { taxonomyByCode } from '@shared/data/taxonomy';
-import { rateByCode, type RateSpec } from '@shared/data/rates2026';
+import { currentReferential } from '@shared/data/referentiel';
+import type { RateSpec } from '@shared/data/rates2026';
 
 function describeSpec(spec: RateSpec | undefined): string {
   if (!spec) return '—';
@@ -31,7 +32,8 @@ export function CotisationDetailPage() {
   const navigate = useNavigate();
   const explain = explainOf(code);
   const tax = taxonomyByCode(code);
-  const ref = rateByCode(code);
+  const now = currentReferential();
+  const ref = now.rates.rates.find((r) => r.code === code);
 
   if (!explain || !tax) {
     return (
@@ -67,7 +69,7 @@ export function CotisationDetailPage() {
 
       {ref && (
         <Card>
-          <h2 className="text-base font-bold">Barème 2026</h2>
+          <h2 className="text-base font-bold">Barème {now.date.slice(0, 4)}</h2>
           <dl className="mt-2 divide-y divide-[rgb(var(--border))] text-sm">
             <div className="flex justify-between gap-3 py-1.5">
               <dt className="text-muted">Taux salarial</dt>

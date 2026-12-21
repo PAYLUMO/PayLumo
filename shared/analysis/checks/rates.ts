@@ -158,7 +158,7 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
             detail:
               `${explainOf(line.canonical)?.short ?? ''} Le taux ${
                 side === 'employee' ? 'salarial' : 'patronal'
-              } lu sur le bulletin diffère du taux ${isMin ? 'minimum ' : ''}légal 2026. ` +
+              } lu sur le bulletin diffère du taux ${isMin ? 'minimum ' : ''}légal ${ctx.referenceYear}. ` +
               (side === 'employer'
                 ? 'Cela ne change pas votre net ; c’est plutôt un point de paramétrage à revoir côté employeur. '
                 : '') +
@@ -329,7 +329,7 @@ export function checkUnknownLines(ctx: AnalysisContext): Finding[] {
       lineLabel: line.label,
       title: `Ligne non reconnue — ${line.label}`,
       detail:
-        'PayLumo n’a pas pu rattacher cette ligne à une cotisation connue de son référentiel 2026. ' +
+        'PayLumo n’a pas pu rattacher cette ligne à une cotisation connue de son référentiel. ' +
         'C’est souvent normal (cotisation propre à votre branche, retenue spécifique). Au besoin, votre service paie pourra vous préciser à quoi elle correspond. ',
       found: line.employee?.amount ? formatEuro(line.employee.amount.value) : undefined,
     });

@@ -1,5 +1,5 @@
-import { REFERENCE_YEAR, tranches, type SmicPeriod, type TrancheBornes } from '../data/params.js';
-import { REFERENTIEL, resolveAt, resolvePeriod, type PasGridEntry, type Referentiel } from '../data/referentiel.js';
+import { tranches, type SmicPeriod, type TrancheBornes } from '../data/params.js';
+import { REFERENTIEL, coveredYears, currentReferential, resolveAt, resolvePeriod, type PasGridEntry, type Referentiel } from '../data/referentiel.js';
 import type { AssietteKind, RateRef, RateSpec } from '../data/rates2026.js';
 import { detectConvention, findConventionByLabel, isBatimentTP } from '../data/conventions.js';
 import type { Payslip } from '../parsing/model.js';
@@ -58,16 +58,16 @@ export interface AnalysisContext {
 
 export function buildContext(
   payslip: Payslip,
-  referenceYear: number = REFERENCE_YEAR,
+  forcedYear?: number,
   opts: BuildContextOptions = {},
 ): AnalysisContext {
   const { month, year: py } = payslip.period.value;
   const periodConfident = payslip.period.confidence >= 0.6 && py > 2000 && py < 2100;
   const periodYear = periodConfident ? py : null;
   const table = opts.referentiel ?? REFERENTIEL;
-  const periodISO =
-    month && py ? `${py}-${String(month).padStart(2, '0')}-01` : `${referenceYear}-01-01`;
-  // période illisible : on suppose la table de référence par défaut (comportement historique)
+  // période illisible : on suppose les valeurs en vigueur aujourd'hui
+  const fallbackDate = forcedYear ? `${forcedYear}-01-01` : currentReferential().date;
+  const periodISO = month && py ? `${py}-${String(month).padStart(2, '0')}-01` : fallbackDate;
   const resolution =
     periodYear != null && month >= 1 && month <= 12
       ? resolvePeriod(month, periodYear, table)
@@ -76,8 +76,12 @@ export function buildContext(
         : ({ coverage: 'uncovered' } as const);
   const periodCovered = resolution.coverage === 'covered';
   // valeurs de repli quand rien ne couvre la période (les contrôles sont coupés)
-  const at = resolution.coverage === 'covered' ? resolution.at : resolveAt(`${referenceYear}-01-01`, table);
+  const at = resolution.coverage === 'covered' ? resolution.at : resolveAt(fallbackDate, table);
   if (!at) throw new Error('Référentiel vide : aucune table pour la période de référence.');
+  // année affichée : celle du bulletin si on la couvre, sinon la dernière connue
+  const referenceYear =
+    forcedYear ??
+    (resolution.coverage !== 'uncovered' ? Number(periodISO.slice(0, 4)) : coveredYears(table).at(-1)!);
   const gross = payslip.gross.value;
 
   let conventionIdcc: number | null = null;

@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { Card, SectionTitle, Button } from '@/components/ui';
 import { useTheme } from '@/app/theme';
-import { PASS, PMSS, REFERENCE_YEAR, SMIC_2026 } from '@shared/data/params';
+import { currentReferential } from '@shared/data/referentiel';
 import { formatEuro } from '@shared/lib/money';
 import { clearAllAnalyses, listAnalyses } from '@/lib/storage';
 
 export function SettingsPage() {
   const { mode, setMode } = useTheme();
   const [count, setCount] = useState<number | null>(null);
+  const now = currentReferential();
+  const year = now.date.slice(0, 4);
 
   useEffect(() => {
     listAnalyses().then((a) => setCount(a.length));
@@ -58,27 +60,26 @@ export function SettingsPage() {
       </Card>
 
       <Card>
-        <h3 className="font-semibold">Référentiel {REFERENCE_YEAR}</h3>
+        <h3 className="font-semibold">Référentiel {year}</h3>
         <dl className="mt-2 divide-y divide-[rgb(var(--border))] text-sm">
           <div className="flex justify-between py-1.5">
             <dt className="text-muted">Plafond mensuel Sécurité sociale</dt>
-            <dd className="font-medium">{formatEuro(PMSS)}</dd>
+            <dd className="font-medium">{formatEuro(now.plafond.pmss)}</dd>
           </div>
           <div className="flex justify-between py-1.5">
             <dt className="text-muted">Plafond annuel (PASS)</dt>
-            <dd className="font-medium">{formatEuro(PASS)}</dd>
+            <dd className="font-medium">{formatEuro(now.plafond.pass)}</dd>
           </div>
           <div className="flex justify-between py-1.5">
             <dt className="text-muted">SMIC horaire</dt>
             <dd className="font-medium">
-              {formatEuro(SMIC_2026[0].horaire)}, puis {formatEuro(SMIC_2026[1].horaire)} (1er juin),
-              puis {formatEuro(SMIC_2026[2].horaire)} (1er décembre)
+              {formatEuro(now.smic.horaire)} ({formatEuro(now.smic.mensuel151_67)} par mois à temps plein)
             </dd>
           </div>
         </dl>
         <p className="mt-2 text-xs text-muted">
-          Sources : arrêté du 22 décembre 2025, barèmes URSSAF / BOSS / Agirc-Arrco 2026. Seule
-          l’année 2026 est disponible pour l’instant.
+          Sources : arrêtés du plafond de la Sécurité sociale, barèmes URSSAF / BOSS / Agirc-Arrco.
+          Les bulletins de 2026 et 2027 sont contrôlés avec les valeurs de leur date.
         </p>
       </Card>
 
@@ -98,7 +99,7 @@ export function SettingsPage() {
         <p className="font-semibold text-[rgb(var(--text))]">Avertissement</p>
         <p className="mt-1">
           PayLumo fournit une analyse <strong>indicative</strong> : elle explique chaque cotisation
-          et compare les taux au <strong>barème légal 2026</strong>. Un écart signalé n’est pas
+          et compare les taux au <strong>barème légal en vigueur à la date du bulletin</strong>. Un écart signalé n’est pas
           forcément une anomalie — une <strong>convention collective</strong> ou un{' '}
           <strong>accord d’entreprise</strong> peut fixer des règles différentes, parfaitement
           conformes (abattement BTP, taux de branche, prévoyance spécifique…), que PayLumo ne

@@ -58,7 +58,7 @@ describe('référentiel : intégrité des données de l’application', () => {
 
   it('hors des années connues : non couvert', () => {
     expect(resolvePeriod(12, 2025).coverage).toBe('uncovered');
-    expect(resolvePeriod(1, 2027).coverage).toBe('uncovered');
+    expect(resolvePeriod(1, 2028).coverage).toBe('uncovered');
   });
 
   it('la grille du prélèvement à la source ne s’applique qu’à partir de mai 2026', () => {
@@ -70,6 +70,37 @@ describe('référentiel : intégrité des données de l’application', () => {
     for (const e of [...REFERENTIEL.plafonds, ...REFERENTIEL.smic, ...REFERENTIEL.rates, ...REFERENTIEL.pasGrids]) {
       expect(e.source.length).toBeGreaterThan(5);
     }
+  });
+});
+
+describe('millésime 2027', () => {
+  const at = (month: number) => {
+    const r = resolvePeriod(month, 2027);
+    if (r.coverage !== 'covered') throw new Error(`mois ${month} non couvert`);
+    return r.at;
+  };
+
+  it('chaque mois est couvert : plafond 4 075 €, SMIC maintenu à 12,51 €', () => {
+    for (let m = 1; m <= 12; m++) {
+      expect(at(m).plafond).toMatchObject({ pmss: 4075, pass: 48900 });
+      expect(at(m).smic.horaire).toBe(12.51);
+    }
+  });
+
+  it('grille du prélèvement : celle de 2026 jusqu’en février, la nouvelle à partir de mars', () => {
+    expect(at(2).pas!.grid[0][0]).toBe(1635);
+    expect(at(3).pas!.grid[0][0]).toBe(1671);
+  });
+
+  it('Alsace-Moselle : 1,3 % jusqu’en mars, 1,5 % (1,3 % toléré) à partir d’avril', () => {
+    const am = (m: number) => at(m).rates.rates.find((r) => r.code === 'MALADIE_ALSACE_MOSELLE')!.employee;
+    expect(am(3)).toEqual({ kind: 'fixed', rate: 1.3 });
+    expect(am(4)).toEqual({ kind: 'either', standard: 1.5, alternatives: [1.3] });
+  });
+
+  it('un bulletin 2027 est contrôlé et annoncé comme tel', () => {
+    const r = analyzePayslip(payslip(1, 2027));
+    expect(r.summary).toMatchObject({ periodCovered: true, referenceYear: 2027 });
   });
 });
 
@@ -93,7 +124,7 @@ describe('valeur qui change en cours d’année', () => {
   });
 
   it('un bulletin d’une année sans table : taux non comparés, message habituel', () => {
-    const r = analyzePayslip(payslip(1, 2027));
+    const r = analyzePayslip(payslip(1, 2028));
     expect(r.findings.some((f) => f.id === 'periode:hors-referentiel')).toBe(true);
     expect(r.findings.some((f) => f.code === 'TAUX_INCORRECT')).toBe(false);
   });

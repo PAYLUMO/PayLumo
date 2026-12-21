@@ -87,7 +87,7 @@ export function Layout() {
             Conditions
           </Link>
         </div>
-        <p className="mt-1">PayLumo — barème 2026</p>
+        <p className="mt-1">PayLumo — barèmes 2026 et 2027</p>
       </footer>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-[rgb(var(--bg))] sm:hidden">

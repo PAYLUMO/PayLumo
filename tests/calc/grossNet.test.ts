@@ -1,8 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { grossFromNet, grossFromNetFlat, grossToNet, grossToNetFlat } from '@shared/calc/grossNet';
 import { neutralPasRate } from '@shared/data/pasGrid';
 
 const base = { statut: 'non-cadre' as const };
+
+// valeurs attendues recalculées avec le barème 2026 : la date est figée
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-15')); });
+afterAll(() => { vi.useRealTimers(); });
 
 describe('grossToNet — cotisations légales 2026', () => {
   it('2 500 € brut non-cadre : valeurs recalculées à la main', () => {
@@ -168,5 +172,15 @@ describe('grossFromNetFlat — aller-retour à taux de charges choisi', () => {
   it('cibles impossibles : null', () => {
     expect(grossFromNetFlat(0, 'beforeTax', { chargeRatePct: 22 })).toBeNull();
     expect(grossFromNetFlat(1e9, 'beforeTax', { chargeRatePct: 22 })).toBeNull();
+  });
+});
+
+describe('calculateur au fil des dates', () => {
+  it('2027 : plafond 4 075 € ; nouvelle grille du prélèvement à partir de mars', () => {
+    const at = (date: string) => grossToNet({ statut: 'non-cadre', grossMonthly: 6000, date });
+    const t1 = (date: string) => at(date).lines.find((l) => l.code === 'VIEILLESSE_PLAFONNEE')!.base;
+    expect([t1('2026-12-31'), t1('2027-01-01')]).toEqual([4005, 4075]);
+    const zero = (date: string) => grossToNet({ statut: 'non-cadre', grossMonthly: 2100, date }).pasRate;
+    expect(zero('2027-03-01')).toBeLessThan(zero('2027-02-28'));
   });
 });

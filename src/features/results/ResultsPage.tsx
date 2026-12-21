@@ -76,7 +76,7 @@ export function ResultsPage() {
 
       <Card className="surface-2 text-xs text-muted">
         Analyse <strong>indicative</strong> : PayLumo explique votre fiche et compare les taux au
-        barème légal 2026 (URSSAF, BOSS, Agirc-Arrco). Elle peut comporter des imprécisions si une
+        barème légal en vigueur à la date du bulletin (URSSAF, BOSS, Agirc-Arrco). Elle peut comporter des imprécisions si une
         ligne a été mal lue, et ne remplace pas votre gestionnaire de paie ou un expert-comptable.
       </Card>
 

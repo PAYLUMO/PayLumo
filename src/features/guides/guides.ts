@@ -132,11 +132,11 @@ export const GUIDES: Guide[] = [
       },
       {
         "heading": "Tranche 1 et tranche 2",
-        "text": "Le salaire est découpé en parts. La tranche 1 va jusqu’à 4 005 € par mois en 2026 (le « plafond de la Sécurité sociale »). La tranche 2 est ce qui dépasse, avec une limite à huit fois ce plafond."
+        "text": "Le salaire est découpé en parts. La tranche 1 va jusqu’à 4 005 € par mois en 2026 et 4 075 € en 2027 (le « plafond de la Sécurité sociale »). La tranche 2 est ce qui dépasse, avec une limite à huit fois ce plafond."
       },
       {
         "heading": "Exemple",
-        "text": "Pour 5 000 € brut par mois : 4 005 € sont en tranche 1 et 995 € en tranche 2. Sous 4 005 €, vous n’avez en général pas de tranche 2."
+        "text": "Pour 5 000 € brut par mois en 2027 : 4 075 € sont en tranche 1 et 925 € en tranche 2. Sous 4 075 €, vous n’avez en général pas de tranche 2."
       },
       {
         "heading": "Et CEG, CET ?",
