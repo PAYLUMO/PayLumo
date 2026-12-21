@@ -22,8 +22,9 @@ export interface PaymentConfig {
 }
 
 export function paymentConfig(env: NodeJS.ProcessEnv = process.env): PaymentConfig {
-  const secret = env.STRIPE_SECRET_KEY ?? '';
-  const publishableKey = env.STRIPE_PUBLISHABLE_KEY ?? '';
+  // trim : un retour à la ligne collé avec la valeur dans Vercel ne doit rien casser
+  const secret = (env.STRIPE_SECRET_KEY ?? '').trim();
+  const publishableKey = (env.STRIPE_PUBLISHABLE_KEY ?? '').trim();
   const enabled = secret.length > 0 && publishableKey.length > 0;
   const test = !/^(sk|rk)_live_/.test(secret);
   return {
@@ -36,7 +37,7 @@ export function paymentConfig(env: NodeJS.ProcessEnv = process.env): PaymentConf
 
 let client: Stripe | null = null;
 function stripe(): Stripe {
-  client ??= new Stripe(process.env.STRIPE_SECRET_KEY!);
+  client ??= new Stripe((process.env.STRIPE_SECRET_KEY ?? '').trim());
   return client;
 }
 /** Pour les tests uniquement. */
