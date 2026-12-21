@@ -120,12 +120,12 @@ describe('paiement : garde-fous', () => {
   it('sans clés : pas de paiement, le code reste la seule entrée', async () => {
     vi.stubEnv('STRIPE_SECRET_KEY', '');
     expect((await analyze()).status).toBe(401);
-    expect((await post('/api/payment/session', { offer: 'essentiel' })).status).toBe(404);
+    expect((await post('/api/payment-session', { offer: 'essentiel' })).status).toBe(404);
   });
 
   it('le montant vient du serveur, et la somme est seulement réservée', async () => {
     create.mockResolvedValue({ id: SESSION, client_secret: 'secret' });
-    const res = await post('/api/payment/session', { offer: 'complet', amount: 1 });
+    const res = await post('/api/payment-session', { offer: 'complet', amount: 1 });
     expect(res.status).toBe(200);
     const params = create.mock.calls[0][0];
     expect(params.line_items[0].price_data.unit_amount).toBe(499);

@@ -3,7 +3,7 @@
  *
  * App Hono partagée par le dev local (`server/dev.ts`) et Vercel (`api/*.ts`).
  *   POST /api/analyze   { code | payment, pdf, fileName, convention?, documents? } → StoredAnalysis
- *   GET  /api/payment/config · POST /api/payment/session · POST /api/payment/cancel
+ *   GET  /api/payment-config · POST /api/payment-session · POST /api/payment-cancel
  *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 3 textes
  *   (convention collective, accord d'entreprise, autre) déjà extraits côté navigateur.
  *
@@ -118,9 +118,9 @@ app.use(
 
 app.get('/api/health', (c) => c.json({ ok: true, model: modelName, anthropicKey: keyStatus() }));
 
-app.get('/api/payment/config', (c) => c.json(paymentConfig()));
+app.get('/api/payment-config', (c) => c.json(paymentConfig()));
 
-app.post('/api/payment/session', async (c) => {
+app.post('/api/payment-session', async (c) => {
   if (!paymentConfig().enabled) return c.json({ error: 'payment_unavailable' }, 404);
   if (rateLimited(ipOf((n) => c.req.header(n)))) return c.json({ error: 'rate_limited' }, 429);
   const body = (await c.req.json().catch(() => null)) as { offer?: unknown } | null;
@@ -134,7 +134,7 @@ app.post('/api/payment/session', async (c) => {
   }
 });
 
-app.post('/api/payment/cancel', async (c) => {
+app.post('/api/payment-cancel', async (c) => {
   if (!paymentConfig().enabled) return c.json({ error: 'payment_unavailable' }, 404);
   const body = (await c.req.json().catch(() => null)) as { id?: unknown } | null;
   const held = await findHeldPayment(body?.id).catch(() => null);

@@ -14,7 +14,7 @@ export const NO_PAYMENT: PaymentConfig = { enabled: false, publishableKey: null,
 
 export async function fetchPaymentConfig(): Promise<PaymentConfig> {
   try {
-    const res = await fetch(`${API}/api/payment/config`);
+    const res = await fetch(`${API}/api/payment-config`);
     if (!res.ok) return NO_PAYMENT;
     const cfg = (await res.json()) as PaymentConfig;
     return typeof cfg.enabled === 'boolean' ? cfg : NO_PAYMENT;
@@ -24,7 +24,7 @@ export async function fetchPaymentConfig(): Promise<PaymentConfig> {
 }
 
 export async function createCheckout(offer: OfferId): Promise<{ id: string; clientSecret: string }> {
-  const res = await fetch(`${API}/api/payment/session`, {
+  const res = await fetch(`${API}/api/payment-session`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ offer }),
@@ -35,7 +35,7 @@ export async function createCheckout(offer: OfferId): Promise<{ id: string; clie
 
 /** Annule une réservation devenue inutile (changement d'offre). Sans attendre. */
 export function cancelPayment(id: string): void {
-  void fetch(`${API}/api/payment/cancel`, {
+  void fetch(`${API}/api/payment-cancel`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ id }),
