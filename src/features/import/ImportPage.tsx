@@ -28,6 +28,8 @@ import { loadDocument, tailorDocuments, type LoadedDoc } from './docText';
 import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
 import { requestAnalysis } from './requestAnalysis';
+import { CheckoutPanel } from '@/features/payment/CheckoutPanel';
+import { cancelPayment, fetchPaymentConfig, NO_PAYMENT } from '@/features/payment/paymentApi';
 import { waitInLine } from './waitInLine';
 import { parseDeclared, type Declared } from '@shared/parsing/declared';
 
@@ -35,6 +37,27 @@ const CODE_KEY = 'paylumo.accessCode';
 const CONVENTION_KEY = 'paylumo.convention';
 const EFFECTIF_KEY = 'paylumo.effectif';
 const REGIME_KEY = 'paylumo.regime';
+const PAYMENT_KEY = 'paylumo.payment';
+
+/** Réservation en attente d'analyse (gardée si la page est rechargée). */
+type Held = { id: string; offer: OfferId };
+
+function readHeld(): Held | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(PAYMENT_KEY) ?? 'null') as Held | null;
+  } catch {
+    return null;
+  }
+}
+
+function storeHeld(held: Held | null): void {
+  try {
+    if (held) sessionStorage.setItem(PAYMENT_KEY, JSON.stringify(held));
+    else sessionStorage.removeItem(PAYMENT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 const CONVENTIONS_SORTED = [...CONVENTIONS].sort((a, b) => a.label.localeCompare(b.label, 'fr'));
 
 type Phase =
@@ -95,6 +118,18 @@ export function ImportPage() {
     singleOfferFromParam(params.get('offre')),
   );
   const { setCurrent } = useAnalysisStore();
+  const [pay, setPay] = useState(NO_PAYMENT);
+  const [held, setHeld] = useState<Held | null>(readHeld);
+  const [paying, setPaying] = useState(false);
+  useEffect(() => {
+    void fetchPaymentConfig().then(setPay);
+  }, []);
+  /** réservation utilisable pour l'offre choisie. */
+  const paidFor = held && held.offer === offer ? held.id : null;
+  const forget = useCallback(() => {
+    storeHeld(null);
+    setHeld(null);
+  }, []);
   /** secondes avant le prochain essai quand le service est saturé, sinon null. */
   const [queued, setQueued] = useState<number | null>(null);
   const leftQueue = useRef(false);
@@ -124,7 +159,10 @@ export function ImportPage() {
     offer,
     [docs.convention, docs.accord, docs.autre].filter((d): d is LoadedDoc => Boolean(d)),
   );
-  const canLaunch = offer !== null && code.trim() !== '' && accepted && docLoading === null;
+  const ready = offer !== null && accepted && docLoading === null;
+  const needsCode = pay.codeRequired && code.trim() === '';
+  const canLaunch = ready && (paidFor ? !needsCode : code.trim() !== '');
+  const canPay = pay.enabled && ready && !needsCode && !paidFor;
 
   const check = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -136,7 +174,8 @@ export function ImportPage() {
   }, []);
 
   const analyze = useCallback(
-    async (file: File) => {
+    async (file: File, paymentId: string | null = paidFor) => {
+      setPaying(false);
       // Caviardage local (n° de sécurité sociale, adresse) avant l'envoi.
       setPhase({ s: 'redacting', file });
       let toSend = file;
@@ -161,11 +200,12 @@ export function ImportPage() {
       const tailored = await tailorDocuments(toAttach, file);
       leftQueue.current = false;
       const outcome = await waitInLine(
-        () => requestAnalysis(code.trim(), toSend, convention || null, tailored, declared),
+        () => requestAnalysis(code.trim(), toSend, convention || null, tailored, declared, paymentId),
         { onWait: setQueued, cancelled: () => leftQueue.current },
       );
       setQueued(null);
       if (outcome.kind === 'ok') {
+        if (paymentId) forget();
         try {
           sessionStorage.setItem(CODE_KEY, code.trim());
           if (convention) localStorage.setItem(CONVENTION_KEY, convention);
@@ -181,9 +221,11 @@ export function ImportPage() {
         navigate(`/resultats/${outcome.analysis.id}`);
         return;
       }
+      // fichier illisible : le serveur a annulé la réservation ; paiement refusé : idem
+      if (paymentId && (outcome.kind === 'payment' || outcome.kind === 'unreadable')) forget();
       setPhase({ s: 'error', message: outcome.message, file });
     },
-    [code, convention, docs, offer, effectif, regime, navigate, setCurrent],
+    [code, convention, docs, offer, effectif, regime, navigate, setCurrent, paidFor, forget],
   );
 
   const loadExample = useCallback(
@@ -331,6 +373,9 @@ export function ImportPage() {
 
           <label className="block text-sm font-medium">
             Code d’accès
+            {pay.enabled && !pay.codeRequired && (
+              <span className="font-normal text-muted"> (si vous en avez un, à la place du paiement)</span>
+            )}
             <div className="relative mt-1">
               <KeyRound
                 size={16}
@@ -475,22 +520,51 @@ export function ImportPage() {
 
           <LaunchWarning accepted={accepted} onChange={setAccepted} />
 
+          {paying && offer && pay.publishableKey && (
+            <CheckoutPanel
+              offer={offer}
+              publishableKey={pay.publishableKey}
+              onClose={() => setPaying(false)}
+              onPaid={(id) => {
+                if (held && held.id !== id) cancelPayment(held.id);
+                storeHeld({ id, offer });
+                setHeld({ id, offer });
+                void analyze(file, id);
+              }}
+            />
+          )}
+
           <div className="flex flex-wrap gap-2">
+            {canPay && !paying && offer && (
+              <Button onClick={() => setPaying(true)}>
+                Payer {formatEuro(OFFERS[offer].price)} et analyser{pay.test ? ' (test)' : ''}
+              </Button>
+            )}
             <Button
               onClick={() => void analyze(file)}
               disabled={!canLaunch}
+              variant={canPay && code.trim() === '' ? 'secondary' : undefined}
             >
               Analyser le bulletin
               {attached.length > 0 ? ' et les documents' : ''}
+              {paidFor ? ' (paiement réservé)' : ''}
             </Button>
             <Button variant="ghost" onClick={() => setPhase({ s: 'idle' })}>
               Changer de fichier
             </Button>
           </div>
-          {offer && (
+          {offer && !pay.enabled && (
             <p className="text-xs text-muted">
               Offre {OFFERS[offer].name} à {formatEuro(OFFERS[offer].price)} : rien n’est débité
               aujourd’hui.
+            </p>
+          )}
+          {offer && pay.enabled && (
+            <p className="text-xs text-muted">
+              La somme est seulement réservée sur votre carte, puis débitée si l’analyse aboutit.
+              {offer === 'complet' &&
+                ` Si la comparaison avec vos documents n’aboutit pas, seuls ${formatEuro(OFFERS.essentiel.price)} sont débités.`}
+              {pay.test && ' Phase de test : aucune somme réelle n’est débitée.'}
             </p>
           )}
 

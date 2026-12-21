@@ -19,6 +19,7 @@ export type AnalyzeOutcome =
   | { kind: 'retry'; message: string }
   | { kind: 'busy'; message: string }
   | { kind: 'unreadable'; message: string }
+  | { kind: 'payment'; message: string }
   | { kind: 'error'; message: string };
 
 function toBase64(buf: ArrayBuffer): string {
@@ -37,6 +38,8 @@ export async function requestAnalysis(
   documents: ReviewDocument[] = [],
   /** précisions facultatives du client (effectif, Alsace-Moselle). */
   declared: Declared = {},
+  /** identifiant de la session de paiement, le cas échéant. */
+  payment?: string | null,
 ): Promise<AnalyzeOutcome> {
   let pdfBase64: string;
   try {
@@ -47,6 +50,7 @@ export async function requestAnalysis(
 
   const body = JSON.stringify({
     code,
+    payment: payment || undefined,
     pdf: pdfBase64,
     fileName: file.name,
     convention: conventionLabel || null,
@@ -87,6 +91,9 @@ export async function requestAnalysis(
   switch (error) {
     case 'bad_code':
       return { kind: 'bad_code', message: 'Code d’accès incorrect.' };
+    case 'payment_invalid':
+    case 'payment_offer':
+      return { kind: 'payment', message: 'Ce paiement ne peut plus être utilisé. Relancez le paiement ; rien n’a été débité pour cette tentative.' };
     case 'retry':
       return { kind: 'retry', message: 'La lecture a échoué temporairement. Réessayez.' };
     case 'busy':

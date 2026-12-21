@@ -1,7 +1,8 @@
 import { Clock } from 'lucide-react';
 import { formatEuro } from '@shared/lib/money';
 import { Badge, Card, cx } from '@/components/ui';
-import { OFFERS, PAYMENT_NOTICE, type OfferId } from './offers';
+import { OFFERS, type OfferId } from './offers';
+import { usePaymentNotice } from './paymentNotice';
 
 const BOX = 'flex flex-col gap-1 rounded-xl border p-3';
 
@@ -13,6 +14,7 @@ export function OfferPicker({
   value: OfferId | null;
   onChange: (offer: OfferId) => void;
 }) {
+  const notice = usePaymentNotice();
   return (
     <Card className="space-y-3">
       <fieldset>
@@ -62,10 +64,12 @@ export function OfferPicker({
           })}
         </div>
       </fieldset>
-      <p className="flex items-start gap-2 text-xs text-muted">
-        <Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>{PAYMENT_NOTICE}</span>
-      </p>
+      {notice && (
+        <p className="flex items-start gap-2 text-xs text-muted">
+          <Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </p>
+      )}
     </Card>
   );
 }

@@ -8,7 +8,9 @@
  * PDF est joint : l'application ne va pas chercher le texte elle-même.
  */
 
-export type OfferId = 'essentiel' | 'complet';
+import { PRICE_CENTS, type OfferId } from '@shared/prices';
+
+export type { OfferId };
 
 /** Offre demandée par l'adresse (`/analyser?offre=complet`), sinon aucune. */
 export function singleOfferFromParam(value: string | null): OfferId | null {
@@ -33,6 +35,11 @@ export interface Offer {
   recommended?: boolean;
 }
 
+/** Phase de test du paiement (clés de test) : aucune somme réelle n'est débitée. */
+export const PAYMENT_TEST_NOTICE =
+  'Phase de test : le paiement est simulé, aucune somme réelle n’est débitée.';
+
+/** Tant que le paiement n'est pas activé sur le site. */
 export const PAYMENT_NOTICE =
   'Paiement bientôt disponible : aucune somme n’est débitée aujourd’hui. Pour l’instant, les analyses se débloquent avec un code d’accès.';
 
@@ -40,7 +47,7 @@ export const OFFERS: Record<OfferId, Offer> = {
   essentiel: {
     id: 'essentiel',
     name: 'Essentiel',
-    price: 1.99,
+    price: PRICE_CENTS.essentiel / 100,
     unit: '1 bulletin',
     pitch: 'Comprendre et contrôler votre mois.',
     features: [
@@ -54,7 +61,7 @@ export const OFFERS: Record<OfferId, Offer> = {
   complet: {
     id: 'complet',
     name: 'Complet',
-    price: 4.99,
+    price: PRICE_CENTS.complet / 100,
     unit: '1 bulletin',
     pitch: 'Vérifier votre mois avec votre convention collective.',
     features: [

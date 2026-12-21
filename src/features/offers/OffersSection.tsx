@@ -2,24 +2,28 @@ import { Link } from 'react-router-dom';
 import { Check, Clock } from 'lucide-react';
 import { formatEuro } from '@shared/lib/money';
 import { Badge, Button, Card, cx } from '@/components/ui';
-import { OFFER_LIST, PAYMENT_NOTICE } from './offers';
+import { OFFER_LIST } from './offers';
+import { usePaymentNotice } from './paymentNotice';
 
 export const OFFERS_ANCHOR = 'offres';
 
 export function OffersSection() {
+  const notice = usePaymentNotice();
   return (
     <section id={OFFERS_ANCHOR} aria-labelledby="offres-titre" className="scroll-mt-24 space-y-3">
       <h2 id="offres-titre" className="text-center text-xl font-extrabold tracking-tight">
         Nos offres
       </h2>
 
-      <p
-        role="note"
-        className="flex items-start gap-2 rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100"
-      >
-        <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>{PAYMENT_NOTICE}</span>
-      </p>
+      {notice && (
+        <p
+          role="note"
+          className="flex items-start gap-2 rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100"
+        >
+          <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </p>
+      )}
 
       <ul className="grid gap-3 sm:grid-cols-2">
         {OFFER_LIST.map((o) => (
