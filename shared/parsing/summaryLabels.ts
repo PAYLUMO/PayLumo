@@ -62,7 +62,8 @@ export function isSummaryOrHeaderLabel(label: string, hasRate = false, hasAmount
 
   // Lignes de synthèse du pied de bulletin
   if (/^net (a payer|imposable|fiscal|social|a verser|impos)/.test(n)) return true;
-  if (/^(salaire |remuneration )?brut\b/.test(n)) return true;
+  // « BRUT IJSS / MALADIE » est une vraie ligne (retenue des indemnités journalières), pas le total
+  if (/^(salaire |remuneration )?brut\b/.test(n) && !/\b(ijss|ij|maladie|maternite|accident)\b/.test(n)) return true;
   if (/^cout (total |global )?(employeur|du poste|global|patronal)/.test(n)) return true;
   if (/^montant net social/.test(n)) return true;
   if (/^prelevement a la source$|^impot sur le revenu/.test(n)) return true;

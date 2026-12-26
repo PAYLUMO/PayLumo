@@ -7,6 +7,10 @@
  * le mapping `fromRaw()` attribue une confiance forte aux champs présents, et
  * l'analyse déterministe reprend la main ensuite.
  *
+ * ⚠ L’API compile ce schéma en grammaire et refuse TOUTE analyse s’il est trop
+ * gros (« compiled grammar is too large »). Ne rien ajouter sans un appel réel
+ * de contrôle (`npm run verify:claude`) ; voir tests/unit/extraction-size.test.ts.
+ *
  * Zod v4 (`zod/v4`) — requis par le helper `zodOutputFormat` du SDK Anthropic.
  */
 
@@ -66,7 +70,6 @@ export const RawContribution = z.object({
 export const RawExtraction = z.object({
   /** false ⇒ le document n'est pas un bulletin de paie ; on arrête l'analyse. */
   isPayslip: z.boolean(),
-  editorGuess: z.string().nullable(),
 
   period: z
     .object({
@@ -74,7 +77,6 @@ export const RawExtraction = z.object({
       year: z.number().int().min(2000).max(2100),
     })
     .nullable(),
-  payDate: z.string().nullable(),
 
   employer: z.object({
     name: z.string().nullable(),
@@ -87,8 +89,6 @@ export const RawExtraction = z.object({
   employee: z.object({
     jobTitle: z.string().nullable(),
     status: z.enum(['cadre', 'non-cadre', 'inconnu']),
-    coefficient: z.string().nullable(),
-    entryDate: z.string().nullable(),
     regime: z.enum(['general', 'alsace-moselle']),
     partTime: z.boolean().nullable(),
     contractHours: num,
@@ -119,6 +119,7 @@ export const RawExtraction = z.object({
 
   netTaxable: num,
   netSocial: num,
+  incomeTaxBase: num,
   incomeTaxRate: num,
   incomeTaxAmount: num,
   netBeforeTax: num,
@@ -130,7 +131,6 @@ export const RawExtraction = z.object({
       netTaxable: num,
       netSocial: num,
       incomeTax: num,
-      hours: num,
     })
     .nullable(),
 });

@@ -15,6 +15,13 @@ import {
   effectiveEmployerRate,
   sharedRetirementBase,
 } from './retirement.js';
+import {
+  annualCeilingCatchUp,
+  CAPPED_CANONICALS,
+  flatRateDeduction,
+  negativeTrancheCatchUp,
+  splitLinesMatch,
+} from './bases.js';
 
 const MIN_CONF = 0.55;
 
@@ -63,11 +70,12 @@ function lineBase(line: ContributionLine, ref: RateRef, ctx: AnalysisContext): n
 
 /**
  * Tolérance sur base × taux = montant. Un taux affiché à 2 décimales est arrondi
- * (APEC : 0,024 % imprimé « 0,02 ») : l'écart peut atteindre 0,005 point de la base.
+ * ou tronqué
+ * (APEC : 0,024 % imprimé « 0,02 ») : l'écart peut atteindre 0,01 point de la base.
  */
 function calcTolerance(theoretical: number, base: number, rate: number): number {
   const twoDecimals = Math.abs(rate * 100 - Math.round(rate * 100)) < 1e-6;
-  const display = twoDecimals ? Math.abs(base) * 0.00005 + 0.01 : 0;
+  const display = twoDecimals ? Math.abs(base) * 0.0001 + 0.01 : 0;
   return Math.max(0.05, theoretical * 0.01, display);
 }
 
@@ -92,6 +100,15 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
   const retirementBase = sharedRetirementBase(ctx);
   let retirementBaseReported = false;
   const hasAgsLine = contributions.some((c) => c.canonical === 'AGS');
+  const deduction = flatRateDeduction(ctx);
+  let deductionReported = false;
+  const trancheCatchUp = negativeTrancheCatchUp(ctx);
+  const annualCatchUp = annualCeilingCatchUp(ctx);
+  // CSG/CRDS à 9,7 % sur les heures supplémentaires exonérées, à côté de la ligne à 2,9 %
+  const hasMainCsgLine = contributions.some(
+    (c) =>
+      c.canonical === 'CSG_CRDS_NON_DEDUCTIBLE' && approxEqual(c.employee?.rate?.value ?? 0, 2.9, 0.01),
+  );
 
   for (const line of contributions) {
     if (!line.canonical) continue;
@@ -119,7 +136,8 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
         const accepted = spec?.kind === 'either' ? [spec.standard, ...spec.alternatives] : [expected];
         const off =
           !mergedAgs &&
-          (isMin ? foundRate < expected - tol : !accepted.some((r) => approxEqual(foundRate, r, tol)));
+          (isMin ? foundRate < expected - tol : !accepted.some((r) => approxEqual(foundRate, r, tol))) &&
+          !(line.canonical === 'CSG_CRDS_NON_DEDUCTIBLE' && hasMainCsgLine && approxEqual(foundRate, 9.7, 0.01));
         if (off && isHigherComplementaryEmployer(line.canonical, side, foundRate, expected, tol)) {
           // rien à signaler au salarié
         } else if (off && side === 'employee' && COMPLEMENTARY_CODES.has(line.canonical) && foundRate > expected) {
@@ -176,7 +194,11 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
         // `amount` est toujours une magnitude positive (voir fromRaw.ts/extract.ts) ;
         // `base` peut être négative (régularisation) — on compare donc en valeur absolue.
         const theoretical = Math.abs(roundCents((base * foundRate) / 100));
-        if (!approxEqual(amount, theoretical, calcTolerance(theoretical, base, foundRate))) {
+        // la mutuelle se calcule en % du plafond, même quand la base imprimée est différente
+        const onCeiling =
+          line.canonical === 'COMPLEMENTAIRE_SANTE' &&
+          approxEqual(amount, (ctx.pmss * foundRate) / 100, calcTolerance(amount, ctx.pmss, foundRate));
+        if (!onCeiling && !approxEqual(amount, theoretical, calcTolerance(theoretical, base, foundRate))) {
           findings.push({
             id: `calc:${line.canonical}:${side}`,
             code: 'CALCUL_INCOHERENT',
@@ -204,7 +226,45 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
       const exp = expectedBase(ref.assiette, ctx);
       if (exp != null && exp > 0 && ref.assiette !== 'csg') {
         const tolEur = Math.max(1, exp * 0.02);
-        if (!approxEqual(line.base.value, exp, tolEur) && retirementBase?.explains(line)) {
+        const base = line.base.value;
+        const explained =
+          splitLinesMatch(ctx, line.canonical, exp) ||
+          (trancheCatchUp && CAPPED_CANONICALS.has(line.canonical) && approxEqual(base, ctx.pmss, 1)) ||
+          (annualCatchUp != null && approxEqual(base, annualCatchUp, 1));
+        if (explained) {
+          // rien à signaler : la base se retrouve autrement
+        } else if (deduction && !approxEqual(base, exp, tolEur) && approxEqual(base, deduction.base, 1)) {
+          if (!deductionReported) {
+            deductionReported = true;
+            findings.push({
+              id: 'assiette:abattement',
+              code: 'ASSIETTE_SUSPECTE',
+              severity: 'info',
+              scope: 'BRUT',
+              title: `Cotisations calculées après un abattement de ${deduction.percent} %`,
+              detail:
+                `Plusieurs cotisations portent sur ${formatEuro(deduction.base)}, soit le brut du mois diminué de ${deduction.percent} %. ` +
+                'C’est la « déduction forfaitaire spécifique » pour frais professionnels, encore pratiquée dans le bâtiment et en cours de suppression. ' +
+                'Elle augmente un peu votre net, mais réduit la base de vos droits (retraite, chômage, indemnités). Vous pouvez demander à votre service paie comment elle est appliquée.',
+              found: formatEuro(deduction.base),
+            });
+          }
+        } else if (line.canonical === 'VIEILLESSE_PLAFONNEE' && base > 0 && base < exp - tolEur) {
+          findings.push({
+            id: `assiette:${line.canonical}`,
+            code: 'ASSIETTE_SUSPECTE',
+            severity: 'info',
+            scope: ref.category,
+            canonical: line.canonical,
+            lineLabel: label,
+            title: 'Base plafonnée inférieure au plafond du mois',
+            detail:
+              `La base (${formatEuro(base)}) est inférieure à ${formatEuro(exp)}. Le plafond est réduit en cas d’absence non payée, de temps partiel, d’entrée ou de sortie en cours de mois, et il est recalculé sur l’année. ` +
+              'Si aucune de ces situations ne vous concerne, demandez l’explication à votre service paie.',
+            expected: formatEuro(exp),
+            found: formatEuro(base),
+          });
+        } else if (!approxEqual(line.base.value, exp, tolEur) && retirementBase?.explains(line)) {
           if (!retirementBaseReported) {
             retirementBaseReported = true;
             findings.push({
@@ -286,6 +346,8 @@ export function checkMissing(ctx: AnalysisContext): Finding[] {
   for (const ref of ctx.rates) {
     if (!isExpected(ref, ctx)) continue;
     if (present.has(ref.code)) continue;
+    // plafond repris sur l'année : pas de tranche 2 ce mois-ci
+    if (ref.expected && 'abovePmssOnly' in ref.expected && ref.expected.abovePmssOnly && annualCeilingCatchUp(ctx) != null) continue;
     if (!concernsEmployee(ref)) continue;
     // la prévoyance des cadres est souvent libellée « incapacité, invalidité, décès »
     if (ref.code === 'PREVOYANCE_CADRE' && present.has('PREVOYANCE')) continue;
@@ -321,6 +383,8 @@ export function checkUnknownLines(ctx: AnalysisContext): Finding[] {
     if (line.canonical) continue;
     const amt = line.employee?.amount?.value ?? line.employer?.amount?.value ?? 0;
     if (Math.abs(amt) < 0.5) continue;
+    // réduction salariale sur les heures supplémentaires : ligne normale
+    if (/r[ée]duction.*heures? (supp|sup\b)/i.test(line.label)) continue;
     findings.push({
       id: `inconnue:${line.label}`,
       code: 'LIGNE_INCONNUE',

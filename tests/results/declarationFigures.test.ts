@@ -27,7 +27,7 @@ describe('declarationFigures — montants du bulletin + équivalent annuel', () 
 
   it('cumul lu : repris tel quel + projection à rythme constant (juin → ×12/6)', () => {
     const raw = load(); // période : juin 2026
-    raw.cumuls = { gross: 20930.76, netTaxable: 17203.08, netSocial: 16440, incomeTax: 650, hours: null };
+    raw.cumuls = { gross: 20930.76, netTaxable: 17203.08, netSocial: 16440, incomeTax: 650 };
     const f = by(raw);
     expect(f.gross.annual).toEqual({ kind: 'cumul', value: 20930.76, projection: 41862, yearTotal: false });
     expect(f.netTaxable.annual.value).toBe(17203.08);
@@ -39,7 +39,7 @@ describe('declarationFigures — montants du bulletin + équivalent annuel', () 
   it('bulletin de décembre : le cumul est le total de l’année, sans projection', () => {
     const raw = load();
     raw.period = { month: 12, year: 2026 };
-    raw.cumuls = { gross: 41000, netTaxable: 34000, netSocial: null, incomeTax: null, hours: null };
+    raw.cumuls = { gross: 41000, netTaxable: 34000, netSocial: null, incomeTax: null };
     const f = by(raw);
     expect(f.gross.annual).toEqual({ kind: 'cumul', value: 41000, projection: null, yearTotal: true });
     expect(f.netSocial.annual.kind).toBe('estimate'); // pas de cumul net social lu
@@ -47,7 +47,7 @@ describe('declarationFigures — montants du bulletin + équivalent annuel', () 
 
   it('cumul inférieur au mois lui-même (erreur de lecture) : ignoré, retombe sur l’estimation', () => {
     const raw = load();
-    raw.cumuls = { gross: 100, netTaxable: null, netSocial: null, incomeTax: null, hours: null };
+    raw.cumuls = { gross: 100, netTaxable: null, netSocial: null, incomeTax: null };
     expect(by(raw).gross.annual.kind).toBe('estimate');
   });
 

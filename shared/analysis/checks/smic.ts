@@ -2,6 +2,7 @@ import { formatEuro, roundCents } from '../../lib/money.js';
 import { DUREE_LEGALE_MENSUELLE } from '../../data/params.js';
 import type { Finding, PassedCheck } from '../findings.js';
 import type { AnalysisContext } from '../context.js';
+import { annualCeilingCatchUp, CAPPED_CANONICALS } from './bases.js';
 
 /** Entrées du contrôle SMIC, ou null si non applicable (hors référentiel, brut non fiable). */
 function smicInputs(ctx: AnalysisContext) {
@@ -67,8 +68,6 @@ export function checkSmic(ctx: AnalysisContext): Finding[] {
   return findings;
 }
 
-const CAPPED_CANONICALS = new Set(['VIEILLESSE_PLAFONNEE', 'RETRAITE_COMPLEMENTAIRE_T1', 'CEG_T1']);
-
 /** Lignes plafonnées dont la base est lisible, ou [] si le contrôle n'est pas applicable. */
 function cappedLines(ctx: AnalysisContext) {
   if (!ctx.periodCovered) return [];
@@ -109,7 +108,21 @@ export function checkPlafond(ctx: AnalysisContext): Finding[] {
   const findings: Finding[] = [];
   for (const line of cappedLines(ctx)) {
     if (!line.base) continue;
-    if (line.base.value > ctx.pmss + 1) {
+    if (line.base.value > ctx.pmss + 1 && annualCeilingCatchUp(ctx) != null) {
+      if (findings.some((f) => f.id === 'plafond:annuel')) continue;
+      findings.push({
+        id: 'plafond:annuel',
+        code: 'PLAFOND_DEPASSE',
+        severity: 'info',
+        scope: line.category,
+        title: 'Plafond de la Sécurité sociale rattrapé sur l’année',
+        detail:
+          `La base plafonnée (${formatEuro(line.base.value)}) dépasse le plafond mensuel (${formatEuro(ctx.pmss)}). ` +
+          'C’est normal quand des mois précédents étaient sous le plafond : la part non utilisée est reprise. ' +
+          'Le total plafonné depuis janvier ne doit pas dépasser le plafond cumulé.',
+        found: formatEuro(line.base.value),
+      });
+    } else if (line.base.value > ctx.pmss + 1) {
       findings.push({
         id: `plafond:${line.canonical}`,
         code: 'PLAFOND_DEPASSE',

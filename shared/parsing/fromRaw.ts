@@ -8,7 +8,7 @@
 
 import { matchCanonical } from '../data/taxonomy.js';
 import type { RawExtraction } from '../extraction.js';
-import { isNonMonetaryLabel, isSummaryOrHeaderLabel, normLabel } from './summaryLabels.js';
+import { isNonMonetaryLabel, isNonSoumisLabel, isSummaryOrHeaderLabel, normLabel } from './summaryLabels.js';
 import {
   valued,
   type ContribCategory,
@@ -42,7 +42,24 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       !isNonMonetaryLabel(g.label),
   );
 
-  const grossItems: GrossItem[] = realGrossItems.map((g) => ({
+  // Lignes d'après cotisations rangées à tort dans le brut (reprise d'avantage,
+  // participation, non soumis…) : déplacées seulement si le brut retombe alors juste.
+  const isAfterGross = (label: string) =>
+    /^rep\b|\b(reprise|participation|acompte)\b|\b(non|n) soumis\b/.test(normLabel(label));
+  const sumOf = (items: typeof realGrossItems) => items.reduce((s, g) => s + g.amount, 0);
+  const soumis = (items: typeof realGrossItems) => items.filter((g) => !isNonSoumisLabel(g.label));
+  const kept = realGrossItems.filter((g) => !isAfterGross(g.label));
+  const misplaced =
+    raw.gross != null &&
+    kept.length < realGrossItems.length &&
+    Math.abs(sumOf(soumis(realGrossItems)) - raw.gross) > 0.05 &&
+    Math.abs(sumOf(soumis(kept)) - raw.gross) <= 0.05;
+  const grossRows = misplaced ? kept : realGrossItems;
+  const movedToNet = misplaced
+    ? realGrossItems.filter((g) => isAfterGross(g.label)).map((g) => ({ label: g.label, amount: g.amount }))
+    : [];
+
+  const grossItems: GrossItem[] = grossRows.map((g) => ({
     label: g.label,
     kind: g.kind,
     base: g.base != null ? valued(g.base, C) : undefined,
@@ -111,7 +128,7 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
     meta: {
       editor: 'ai',
       parseConfidence,
-      notes: raw.editorGuess ? [`Éditeur de paie détecté : ${raw.editorGuess}.`] : [],
+      notes: [],
       pageCount: 0,
       scanned: false,
     },
@@ -125,8 +142,6 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       emploi: raw.employee.jobTitle ?? undefined,
       statut,
       regime,
-      coefficient: raw.employee.coefficient ?? undefined,
-      dateEntree: raw.employee.entryDate ?? undefined,
       tempsPartiel:
         raw.employee.partTime ?? (contractHours != null ? contractHours < 151 : undefined),
       forfaitJours: raw.employee.forfaitJours ?? undefined,
@@ -134,7 +149,6 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
     period: raw.period
       ? valued({ month: raw.period.month, year: raw.period.year }, C)
       : valued({ month: 0, year: 0 }, 0),
-    payDate: raw.payDate ? valued(raw.payDate, C) : undefined,
     time: {
       heuresContrat: contractHours != null ? valued(contractHours, C) : undefined,
     },
@@ -158,7 +172,9 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
     employerCost: raw.employerCost != null ? valued(raw.employerCost, C) : undefined,
     csgCrds,
     adjustments: [],
-    netAdjustments: raw.netAdjustments.filter((a) => !NOT_A_NET_ADJUSTMENT.test(normLabel(a.label))),
+    netAdjustments: [...raw.netAdjustments, ...movedToNet].filter(
+      (a) => !NOT_A_NET_ADJUSTMENT.test(normLabel(a.label)),
+    ),
     netImposable: raw.netTaxable != null ? valued(raw.netTaxable, C) : undefined,
     netSocial: raw.netSocial != null ? valued(raw.netSocial, C) : undefined,
     pas:
@@ -166,6 +182,7 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
         ? {
             amount: raw.incomeTaxAmount != null ? valued(Math.abs(raw.incomeTaxAmount), C) : undefined,
             rate: raw.incomeTaxRate != null ? valued(raw.incomeTaxRate, C) : undefined,
+            base: raw.incomeTaxBase != null ? valued(raw.incomeTaxBase, C) : undefined,
             type: 'inconnu',
           }
         : undefined,
@@ -177,7 +194,6 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
           netImposable: raw.cumuls.netTaxable ?? undefined,
           netSocial: raw.cumuls.netSocial ?? undefined,
           pas: raw.cumuls.incomeTax ?? undefined,
-          heures: raw.cumuls.hours ?? undefined,
         }
       : undefined,
   };

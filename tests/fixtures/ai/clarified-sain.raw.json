@@ -201,6 +201,7 @@
   "employerCost": 4719.2,
   "netTaxable": 2867.18,
   "netSocial": 2740,
+  "incomeTaxBase": null,
   "incomeTaxRate": 3.8,
   "incomeTaxAmount": -108.95,
   "netBeforeTax": 2740,
