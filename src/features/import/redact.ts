@@ -150,7 +150,9 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
       const ctx = canvas.getContext('2d', { alpha: false });
       if (!ctx) throw new Error('canvas 2d indisponible');
 
-      await page.render({ canvasContext: ctx, viewport }).promise;
+      // « print » : sans requestAnimationFrame, sinon la préparation se fige
+      // tant que l’onglet n’est pas affiché
+      await page.render({ canvasContext: ctx, viewport, intent: 'print' }).promise;
 
       ctx.fillStyle = '#111111';
       for (const b of boxesByPage.get(p) ?? []) {

@@ -113,6 +113,16 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       }
     : undefined;
 
+  // Une ligne « régul » indicative est parfois additionnée au prélèvement du mois.
+  // Quand net avant impôt − net payé tombe juste sur base × taux, c'est ce
+  // montant qui a réellement été retenu.
+  let taxWithheld = raw.incomeTaxAmount != null ? Math.abs(raw.incomeTaxAmount) : null;
+  const taxBase = raw.incomeTaxBase ?? raw.netTaxable;
+  if (raw.netBeforeTax != null && raw.netPaid != null && raw.incomeTaxRate != null && taxBase != null) {
+    const gap = Math.round((raw.netBeforeTax - raw.netPaid) * 100) / 100;
+    if (Math.abs(gap - (taxBase * raw.incomeTaxRate) / 100) <= 0.02) taxWithheld = gap;
+  }
+
   const hasGross = raw.gross != null && raw.gross > 0;
   const netAPayer = raw.netPaid ?? raw.netBeforeTax ?? 0;
   const parseConfidence =
@@ -180,7 +190,7 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
     pas:
       raw.incomeTaxAmount != null || raw.incomeTaxRate != null
         ? {
-            amount: raw.incomeTaxAmount != null ? valued(Math.abs(raw.incomeTaxAmount), C) : undefined,
+            amount: taxWithheld != null ? valued(taxWithheld, C) : undefined,
             rate: raw.incomeTaxRate != null ? valued(raw.incomeTaxRate, C) : undefined,
             base: raw.incomeTaxBase != null ? valued(raw.incomeTaxBase, C) : undefined,
             type: 'inconnu',

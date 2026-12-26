@@ -103,3 +103,22 @@ describe('plafond repris sur l’année', () => {
     expect(overCeiling(1).some((f) => f.code === 'PLAFOND_DEPASSE' && f.severity === 'avertissement')).toBe(true);
   });
 });
+
+describe('prélèvement à la source avec ligne de régularisation', () => {
+  const withTax = (amount: number, netPaidGap: number) => {
+    const r = raw();
+    r.incomeTaxBase = 1000;
+    r.incomeTaxRate = 2;
+    r.incomeTaxAmount = amount;
+    r.netPaid = cents(r.netBeforeTax! - netPaidGap);
+    return payslipFromRaw(r).pas?.amount?.value;
+  };
+
+  it('le montant retenu est celui qui sépare les deux nets', () => {
+    expect(withTax(45, 20)).toBe(20);
+  });
+
+  it('écart qui ne correspond pas au taux : la lecture est conservée', () => {
+    expect(withTax(45, 31)).toBe(45);
+  });
+});
