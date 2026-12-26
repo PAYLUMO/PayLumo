@@ -111,6 +111,7 @@ Règles :
 8. Au plus 10 constats, les plus importants pour la paie du salarié d'abord, dont 3 « conforme » au maximum. Pas de doublons : un sujet, un constat.
 9. Si aucun point des textes ne s'applique à ce bulletin, renvoie une liste vide.
 10. Montants datés : un barème (salaires minima, indemnités, primes chiffrées) fixé pour une année antérieure à celle du bulletin n'est probablement plus en vigueur, ces valeurs étant renégociées. Ne conclus JAMAIS « conforme » sur cette base : verdict « a_verifier », en indiquant l'année du barème cité et qu'il faut le barème en vigueur. Seule exception : un montant nettement inférieur même à l'ancien minimum peut être signalé « a_verifier » comme préoccupant.
+Une indemnité (panier, repas, trajet, lavage…) est souvent versée en deux lignes, une part soumise et une part non soumise : c’est normal, compare leur TOTAL au texte et dis-le dans explanation.
 11. « autre document » : sers-t'en seulement s'il fixe des règles ou des montants applicables à la paie de CE bulletin (barème de salaires, avenant, note sur une prime…). S'il est sans rapport (publicité, courrier, document d'une autre branche ou d'un autre métier…), ignore-le entièrement : aucun constat, aucune mention. Un barème plus récent de la même branche l'emporte sur les anciens montants de la convention.`;
 
 const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise", autre: 'autre document' } as const;

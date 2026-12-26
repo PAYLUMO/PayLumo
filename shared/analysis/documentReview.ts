@@ -18,6 +18,12 @@ export const MAX_OBSERVATIONS = 12;
 export const MAX_CONFORMES = 3;
 /** Une citation plus courte que ça (une fois normalisée) ne prouve rien. */
 export const MIN_QUOTE_CHARS = 20;
+/** Une ligne de barème (libellé + chiffres) est courte mais précise : « Zone 4 : 30-40 km 6,90 € ». */
+export const MIN_TABLE_ROW_CHARS = 12;
+
+const provesEnough = (s: string) =>
+  s.length >= MIN_QUOTE_CHARS ||
+  (s.length >= MIN_TABLE_ROW_CHARS && /[a-z]{3}/.test(s) && (s.match(/\d/g)?.length ?? 0) >= 3);
 
 export interface ReviewDocument {
   kind: DocSource;
@@ -58,7 +64,7 @@ export function quoteInText(quote: string, text: string): boolean {
     .map(squash)
     .filter((s) => s.length > 0);
   if (segments.length === 0) return false;
-  if (!segments.some((s) => s.length >= MIN_QUOTE_CHARS)) return false;
+  if (!segments.some(provesEnough)) return false;
 
   let from = 0;
   for (const seg of segments) {
