@@ -1,7 +1,7 @@
 /**
- * Les offres présentées sur le site. Le paiement n'existe pas encore : les prix
- * sont ANNONCÉS, rien n'est débité, et l'analyse passe par le code d'accès.
- * Source unique des prix : le futur paiement devra partir d'ici.
+ * Les offres présentées sur le site. Les montants viennent de `shared/prices.ts`,
+ * que le serveur utilise aussi pour le paiement. Sans clés Stripe, les prix sont
+ * seulement annoncés et l'analyse passe par le code d'accès.
  *
  * Chaque argument doit correspondre à une fonction réelle de l'application. En
  * particulier, la convention collective n'est comparée au bulletin que si son

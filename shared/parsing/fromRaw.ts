@@ -88,6 +88,20 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       category: entry?.category ?? section ?? 'AUTRES',
       base: c.base != null ? valued(c.base, C) : undefined,
     };
+    // Mutuelle au forfait lue de travers : « 45,00 / 18,00 / 27,00 » (cotisation, part
+    // salariale, part patronale) rendue en taux de 18 % et montant de 27.
+    if (
+      entry?.code === 'COMPLEMENTAIRE_SANTE' &&
+      c.base != null &&
+      c.employeeRate != null &&
+      c.employeeAmount != null &&
+      Math.abs(c.employeeRate + Math.abs(c.employeeAmount) - c.base) <= 0.01 &&
+      Math.abs((c.base * c.employeeRate) / 100 - Math.abs(c.employeeAmount)) > 0.05
+    ) {
+      line.employee = { amount: valued(c.employeeRate, C) };
+      line.employer = { amount: valued(Math.abs(c.employerAmount ?? c.employeeAmount), C) };
+      return line;
+    }
     if (c.employeeRate != null || c.employeeAmount != null) {
       line.employee = {
         rate: c.employeeRate != null ? valued(c.employeeRate, C) : undefined,
@@ -117,7 +131,19 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
   // Quand net avant impôt − net payé tombe juste sur base × taux, c'est ce
   // montant qui a réellement été retenu.
   let taxWithheld = raw.incomeTaxAmount != null ? Math.abs(raw.incomeTaxAmount) : null;
-  const taxBase = raw.incomeTaxBase ?? raw.netTaxable;
+  // La base lue est parfois prise ailleurs (net avant impôt). Si elle n'explique pas
+  // le prélèvement alors que le net imposable l'explique, on ne la retient pas.
+  const explains = (base: number) =>
+    taxWithheld != null &&
+    raw.incomeTaxRate != null &&
+    Math.abs(taxWithheld - (base * raw.incomeTaxRate) / 100) <= 0.5;
+  const misreadBase =
+    raw.incomeTaxBase != null &&
+    raw.netTaxable != null &&
+    !explains(raw.incomeTaxBase) &&
+    explains(raw.netTaxable);
+  const readTaxBase = misreadBase ? null : raw.incomeTaxBase;
+  const taxBase = readTaxBase ?? raw.netTaxable;
   if (raw.netBeforeTax != null && raw.netPaid != null && raw.incomeTaxRate != null && taxBase != null) {
     const gap = Math.round((raw.netBeforeTax - raw.netPaid) * 100) / 100;
     if (Math.abs(gap - (taxBase * raw.incomeTaxRate) / 100) <= 0.02) taxWithheld = gap;
@@ -192,7 +218,7 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
         ? {
             amount: taxWithheld != null ? valued(taxWithheld, C) : undefined,
             rate: raw.incomeTaxRate != null ? valued(raw.incomeTaxRate, C) : undefined,
-            base: raw.incomeTaxBase != null ? valued(raw.incomeTaxBase, C) : undefined,
+            base: readTaxBase != null ? valued(readTaxBase, C) : undefined,
             type: 'inconnu',
           }
         : undefined,

@@ -29,7 +29,9 @@ import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
 import { requestAnalysis } from './requestAnalysis';
 import { CheckoutPanel } from '@/features/payment/CheckoutPanel';
-import { cancelPayment, fetchPaymentConfig, NO_PAYMENT } from '@/features/payment/paymentApi';
+import { cancelPayment, NO_PAYMENT } from '@/features/payment/paymentApi';
+import { usePaymentConfig } from '@/features/payment/usePaymentConfig';
+import { readPref, writePref } from '@/lib/prefs';
 import { waitInLine } from './waitInLine';
 import { parseDeclared, type Declared } from '@shared/parsing/declared';
 
@@ -44,20 +46,15 @@ type Held = { id: string; offer: OfferId };
 
 function readHeld(): Held | null {
   try {
-    return JSON.parse(sessionStorage.getItem(PAYMENT_KEY) ?? 'null') as Held | null;
+    return JSON.parse(readPref(PAYMENT_KEY, 'sessionStorage') || 'null') as Held | null;
   } catch {
     return null;
   }
 }
 
-function storeHeld(held: Held | null): void {
-  try {
-    if (held) sessionStorage.setItem(PAYMENT_KEY, JSON.stringify(held));
-    else sessionStorage.removeItem(PAYMENT_KEY);
-  } catch {
-    /* ignore */
-  }
-}
+const storeHeld = (held: Held | null) =>
+  writePref(PAYMENT_KEY, held ? JSON.stringify(held) : '', 'sessionStorage');
+
 const CONVENTIONS_SORTED = [...CONVENTIONS].sort((a, b) => a.label.localeCompare(b.label, 'fr'));
 
 type Phase =
@@ -66,32 +63,32 @@ type Phase =
   | { s: 'ready'; file: File }
   | { s: 'redacting'; file: File }
   | { s: 'analyzing'; file: File; masked: string | null }
-  | { s: 'error'; message: string; file?: File };
+  /** `unmasked` : le masquage a échoué, rien n'a été envoyé. */
+  | { s: 'error'; message: string; file?: File; unmasked?: boolean };
 
-function readStoredCode(): string {
-  try {
-    return sessionStorage.getItem(CODE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
+/** Les trois documents facultatifs de l'offre Complet. */
+const DOC_SLOTS: { kind: DocSource; label: string; hint: string }[] = [
+  {
+    kind: 'convention',
+    label: 'Convention collective (PDF)',
+    hint: 'Le texte, ou les extraits sur la rémunération, les primes, les congés.',
+  },
+  {
+    kind: 'accord',
+    label: 'Accord d’entreprise (PDF)',
+    hint: 'Facultatif : primes, temps de travail, congés propres à votre entreprise.',
+  },
+  {
+    kind: 'autre',
+    label: 'Autre document (PDF)',
+    hint: 'Par exemple le dernier barème des salaires. Évitez un document à votre nom (contrat, courrier). Sans rapport avec la paie, il n’est pas pris en compte.',
+  },
+];
 
 function readStoredConvention(): string {
-  try {
-    const v = localStorage.getItem(CONVENTION_KEY) ?? '';
-    // ignore une valeur devenue obsolète si le référentiel a changé
-    return v && CONVENTIONS_SORTED.some((c) => c.label === v) ? v : '';
-  } catch {
-    return '';
-  }
-}
-
-function readStored(key: string): string {
-  try {
-    return localStorage.getItem(key) ?? '';
-  } catch {
-    return '';
-  }
+  const v = readPref(CONVENTION_KEY);
+  // ignore une valeur devenue obsolète si le référentiel a changé
+  return CONVENTIONS_SORTED.some((c) => c.label === v) ? v : '';
 }
 
 const selectCx =
@@ -102,15 +99,15 @@ export function ImportPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
-  const [code, setCode] = useState(readStoredCode);
+  const [code, setCode] = useState(() => readPref(CODE_KEY, 'sessionStorage'));
   const [convention, setConvention] = useState(readStoredConvention);
   const [docs, setDocs] = useState<Partial<Record<DocSource, LoadedDoc>>>({});
   const [docLoading, setDocLoading] = useState<DocSource | null>(null);
   const [docErrors, setDocErrors] = useState<Partial<Record<DocSource, string>>>({});
   const [accepted, setAccepted] = useState(false);
   // précisions facultatives : vides = « je ne sais pas », l'IA déduit du bulletin
-  const [effectif, setEffectif] = useState(() => readStored(EFFECTIF_KEY));
-  const [regime, setRegime] = useState(() => readStored(REGIME_KEY));
+  const [effectif, setEffectif] = useState(() => readPref(EFFECTIF_KEY));
+  const [regime, setRegime] = useState(() => readPref(REGIME_KEY));
   const declared: Declared = parseDeclared(effectif, regime);
   const [params] = useSearchParams();
   // aucune offre cochée d'avance : seule celle choisie sur l'accueil est reprise
@@ -118,12 +115,9 @@ export function ImportPage() {
     singleOfferFromParam(params.get('offre')),
   );
   const { setCurrent } = useAnalysisStore();
-  const [pay, setPay] = useState(NO_PAYMENT);
+  const pay = usePaymentConfig() ?? NO_PAYMENT;
   const [held, setHeld] = useState<Held | null>(readHeld);
   const [paying, setPaying] = useState(false);
-  useEffect(() => {
-    void fetchPaymentConfig().then(setPay);
-  }, []);
   /** réservation utilisable pour l'offre choisie. */
   const paidFor = held && held.offer === offer ? held.id : null;
   const forget = useCallback(() => {
@@ -157,7 +151,7 @@ export function ImportPage() {
   /** les textes qui partiront avec le bulletin, selon l'offre choisie. */
   const attached = documentsForOffer(
     offer,
-    [docs.convention, docs.accord, docs.autre].filter((d): d is LoadedDoc => Boolean(d)),
+    DOC_SLOTS.map((slot) => docs[slot.kind]).filter((d): d is LoadedDoc => Boolean(d)),
   );
   const ready = offer !== null && accepted && docLoading === null;
   const needsCode = pay.codeRequired && code.trim() === '';
@@ -173,50 +167,44 @@ export function ImportPage() {
     );
   }, []);
 
-  const analyze = useCallback(
-    async (file: File, paymentId: string | null = paidFor) => {
-      setPaying(false);
-      // Caviardage local (n° de sécurité sociale, adresse) avant l'envoi.
-      setPhase({ s: 'redacting', file });
-      let toSend = file;
-      let masked: string | null = null;
-      try {
-        const r = await redactSensitive(file);
-        toSend = r.file;
-        const bits = [
-          r.nirCount > 0 && 'n° de sécurité sociale',
-          r.addressCount > 0 && 'adresse',
-        ].filter(Boolean) as string[];
-        if (bits.length) masked = bits.join(' et ');
-      } catch {
-        /* échec du caviardage : on envoie l'original, l'analyse n'est pas bloquée */
+  const analyze = async (file: File, paymentId: string | null = paidFor, sendUnmasked = false) => {
+    setPaying(false);
+    // Caviardage local (n° de sécurité sociale, adresse) avant l'envoi.
+    setPhase({ s: 'redacting', file });
+    try {
+      const redaction = await redactSensitive(file);
+      if (redaction.failed && !sendUnmasked) {
+        setPhase({
+          s: 'error',
+          file,
+          unmasked: true,
+          message:
+            'Le masquage de votre n° de sécurité sociale et de votre adresse n’a pas pu être fait sur ce fichier. Rien n’a été envoyé.' +
+            (paymentId ? ' Rien n’a été débité : votre paiement reste réservé pour réessayer.' : ''),
+        });
+        return;
       }
+      const masked = [
+        redaction.nirCount > 0 && 'n° de sécurité sociale',
+        redaction.addressCount > 0 && 'adresse',
+      ]
+        .filter(Boolean)
+        .join(' et ');
 
-      setPhase({ s: 'analyzing', file, masked });
-      const toAttach = documentsForOffer(
-        offer,
-        [docs.convention, docs.accord, docs.autre].filter((d): d is LoadedDoc => Boolean(d)),
-      );
-      const tailored = await tailorDocuments(toAttach, file);
+      setPhase({ s: 'analyzing', file, masked: masked || null });
+      const tailored = await tailorDocuments(attached, file);
       leftQueue.current = false;
       const outcome = await waitInLine(
-        () => requestAnalysis(code.trim(), toSend, convention || null, tailored, declared, paymentId),
+        () => requestAnalysis(code.trim(), redaction.file, convention || null, tailored, declared, paymentId),
         { onWait: setQueued, cancelled: () => leftQueue.current },
       );
       setQueued(null);
       if (outcome.kind === 'ok') {
         if (paymentId) forget();
-        try {
-          sessionStorage.setItem(CODE_KEY, code.trim());
-          if (convention) localStorage.setItem(CONVENTION_KEY, convention);
-          else localStorage.removeItem(CONVENTION_KEY);
-          for (const [k, v] of [[EFFECTIF_KEY, effectif], [REGIME_KEY, regime]] as const) {
-            if (v) localStorage.setItem(k, v);
-            else localStorage.removeItem(k);
-          }
-        } catch {
-          /* ignore */
-        }
+        writePref(CODE_KEY, code.trim(), 'sessionStorage');
+        writePref(CONVENTION_KEY, convention);
+        writePref(EFFECTIF_KEY, effectif);
+        writePref(REGIME_KEY, regime);
         setCurrent(outcome.analysis);
         navigate(`/resultats/${outcome.analysis.id}`);
         return;
@@ -224,9 +212,13 @@ export function ImportPage() {
       // fichier illisible : le serveur a annulé la réservation ; paiement refusé : idem
       if (paymentId && (outcome.kind === 'payment' || outcome.kind === 'unreadable')) forget();
       setPhase({ s: 'error', message: outcome.message, file });
-    },
-    [code, convention, docs, offer, effectif, regime, navigate, setCurrent, paidFor, forget],
-  );
+    } catch (err) {
+      // jamais d'attente sans fin : toute panne imprévue rend la main
+      console.error('Analyse interrompue :', err);
+      setQueued(null);
+      setPhase({ s: 'error', message: 'Une erreur inattendue a interrompu l’analyse. Réessayez.', file });
+    }
+  };
 
   const loadExample = useCallback(
     async (name: string) => {
@@ -253,8 +245,8 @@ export function ImportPage() {
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Analyser un bulletin</h1>
         <p className="mt-1 text-sm text-muted">
-          Choisissez votre offre, puis importez votre fiche de paie au format PDF. Un code d’accès
-          est demandé avant l’analyse.
+          Choisissez votre offre, puis importez votre fiche de paie au format PDF.
+          {pay.codeRequired ? ' Un code d’accès est demandé avant l’analyse.' : ''}
         </p>
       </div>
 
@@ -295,7 +287,11 @@ export function ImportPage() {
             type="file"
             accept="application/pdf,.pdf"
             className="hidden"
-            onChange={(e) => void check(e.target.files?.[0])}
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = ''; // le même fichier peut être choisi à nouveau
+              void check(picked);
+            }}
           />
           <p className="max-w-xs text-xs text-muted">
             PDF exporté depuis votre espace RH — <strong>pas une photo ni un scan</strong>. Un
@@ -333,10 +329,27 @@ export function ImportPage() {
         <Card className="space-y-3 border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <p>{phase.message}</p>
           {phase.file && (
-            <Button variant="secondary" size="sm" onClick={() => phase.file && void analyze(phase.file)}>
-              <RefreshCw size={16} />
-              Réessayer
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!canLaunch}
+                onClick={() => phase.file && void analyze(phase.file)}
+              >
+                <RefreshCw size={16} />
+                Réessayer
+              </Button>
+              {phase.unmasked && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={!canLaunch}
+                  onClick={() => phase.file && void analyze(phase.file, paidFor, true)}
+                >
+                  Envoyer quand même, sans masquage
+                </Button>
+              )}
+            </div>
           )}
         </Card>
       )}
@@ -457,36 +470,19 @@ export function ImportPage() {
                 PayLumo compare aussi votre bulletin à ces documents. Ils sont lus dans ce navigateur :
                 seul leur texte est envoyé.
               </p>
-              <DocumentSlot
-                label="Convention collective (PDF)"
-                hint="Le texte, ou les extraits sur la rémunération, les primes, les congés."
-                doc={docs.convention}
-                loading={docLoading === 'convention'}
-                error={docErrors.convention}
-                disabled={busy}
-                onPick={(f) => void pickDoc('convention', f)}
-                onRemove={() => removeDoc('convention')}
-              />
-              <DocumentSlot
-                label="Accord d’entreprise (PDF)"
-                hint="Facultatif : primes, temps de travail, congés propres à votre entreprise."
-                doc={docs.accord}
-                loading={docLoading === 'accord'}
-                error={docErrors.accord}
-                disabled={busy}
-                onPick={(f) => void pickDoc('accord', f)}
-                onRemove={() => removeDoc('accord')}
-              />
-              <DocumentSlot
-                label="Autre document (PDF)"
-                hint="Par exemple le dernier barème des salaires. Évitez un document à votre nom (contrat, courrier). Sans rapport avec la paie, il n’est pas pris en compte."
-                doc={docs.autre}
-                loading={docLoading === 'autre'}
-                error={docErrors.autre}
-                disabled={busy}
-                onPick={(f) => void pickDoc('autre', f)}
-                onRemove={() => removeDoc('autre')}
-              />
+              {DOC_SLOTS.map(({ kind, label, hint }) => (
+                <DocumentSlot
+                  key={kind}
+                  label={label}
+                  hint={hint}
+                  doc={docs[kind]}
+                  loading={docLoading === kind}
+                  error={docErrors[kind]}
+                  disabled={busy}
+                  onPick={(f) => void pickDoc(kind, f)}
+                  onRemove={() => removeDoc(kind)}
+                />
+              ))}
               {attached.length === 0 && (
                 <p className="rounded-xl surface-2 p-3 text-xs text-muted">
                   Sans document, le résultat sera le même qu’avec l’Essentiel. Ajoutez votre

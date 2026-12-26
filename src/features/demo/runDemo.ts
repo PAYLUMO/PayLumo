@@ -5,6 +5,7 @@
  */
 
 import type { StoredAnalysis } from '@shared/analysis/types';
+import { MONTH_NAMES } from '@shared/lib/dates';
 
 export const DEMO_ID = 'demo-exemple';
 
@@ -23,7 +24,7 @@ export async function runDemo(): Promise<StoredAnalysis> {
   const result = analyzePayslip(payslip);
 
   const { month, year } = payslip.period.value;
-  const periode = month && year ? `${['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'][month - 1]} ${year}` : 'exemple';
+  const periode = month && year ? `${MONTH_NAMES[month - 1]} ${year}` : 'exemple';
 
   return {
     id: DEMO_ID,

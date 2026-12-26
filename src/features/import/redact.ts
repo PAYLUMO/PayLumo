@@ -4,8 +4,8 @@
  *
  * Le PDF est rendu en images (la couche texte disparaît), un rectangle opaque est
  * peint sur chaque zone repérée, puis un nouveau PDF est reconstruit. Ces données
- * ne quittent donc jamais l'appareil. En cas d'échec du rendu, on renvoie
- * l'original — l'analyse n'est jamais bloquée.
+ * ne quittent donc jamais l'appareil. En cas d'échec, l'original est rendu avec
+ * `failed: true` : rien ne part sans que le client l'ait accepté.
  */
 
 import { PDFDocument } from 'pdf-lib';
@@ -20,6 +20,8 @@ export interface RedactionResult {
   nirCount: number;
   /** nombre de zones d'adresse masquées. */
   addressCount: number;
+  /** vrai si le masquage n'a pas pu être fait : `file` est l'original. */
+  failed: boolean;
 }
 
 interface Box {
@@ -110,7 +112,8 @@ function sensitiveBoxes(items: TextItem[]): { boxes: Box[]; nir: number; address
 
 export async function redactSensitive(file: File): Promise<RedactionResult> {
   const src = new Uint8Array(await file.arrayBuffer());
-  const asIs: RedactionResult = { file, nirCount: 0, addressCount: 0 };
+  const asIs: RedactionResult = { file, nirCount: 0, addressCount: 0, failed: false };
+  const failed: RedactionResult = { ...asIs, failed: true };
 
   let doc: Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>;
   try {
@@ -120,7 +123,7 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
       isEvalSupported: false,
     }).promise;
   } catch {
-    return asIs;
+    return failed;
   }
 
   try {
@@ -135,10 +138,7 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
       nirCount += nir;
       addressCount += address;
     }
-    if (nirCount + addressCount === 0) {
-      doc.destroy();
-      return asIs;
-    }
+    if (nirCount + addressCount === 0) return asIs;
 
     const out = await PDFDocument.create();
     for (let p = 1; p <= doc.numPages; p++) {
@@ -174,7 +174,6 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
       const pageOut = out.addPage([size.width, size.height]);
       pageOut.drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
     }
-    doc.destroy();
 
     const bytes = await out.save();
     const ab = new ArrayBuffer(bytes.byteLength);
@@ -184,9 +183,11 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
       file: new File([ab], name, { type: 'application/pdf' }),
       nirCount,
       addressCount,
+      failed: false,
     };
   } catch {
-    doc.destroy();
-    return asIs;
+    return failed;
+  } finally {
+    void doc.destroy();
   }
 }

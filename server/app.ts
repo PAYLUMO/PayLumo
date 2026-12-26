@@ -59,12 +59,7 @@ function rateLimited(ip: string): boolean {
 function decodePdf(raw: unknown): { bytes: Buffer } | { error: string; status: 400 | 413 | 415 } {
   const b64 = typeof raw === 'string' ? raw.replace(/^data:[^;]*;base64,/, '') : '';
   if (!b64) return { error: 'missing_pdf', status: 400 };
-  let bytes: Buffer;
-  try {
-    bytes = Buffer.from(b64, 'base64');
-  } catch {
-    return { error: 'bad_base64', status: 400 };
-  }
+  const bytes = Buffer.from(b64, 'base64');
   if (bytes.length === 0) return { error: 'empty', status: 400 };
   if (bytes.length > MAX_PDF_BYTES) return { error: 'too_large', status: 413 };
   if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') return { error: 'not_pdf', status: 415 };

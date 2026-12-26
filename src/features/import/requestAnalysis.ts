@@ -7,11 +7,17 @@
 import type { StoredAnalysis } from '@shared/analysis/types';
 import type { ReviewDocument } from '@shared/analysis/documentReview';
 import type { Declared } from '@shared/parsing/declared';
-
-const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
+import { postJson } from '@/lib/api';
 
 /** Les fonctions serverless de Vercel refusent les corps de requête de plus de 4,5 Mo. */
 const MAX_BODY_CHARS = 4_200_000;
+
+const tooLarge = (withDocuments: boolean): AnalyzeOutcome => ({
+  kind: 'error',
+  message: withDocuments
+    ? 'Le bulletin et les documents sont trop volumineux pour être envoyés ensemble (4 Mo au total). Retirez un document ou joignez seulement les extraits utiles.'
+    : 'Ce bulletin est trop volumineux pour être envoyé (environ 3 Mo au maximum). Exportez-le à nouveau depuis votre espace RH, ou gardez seulement les pages du bulletin.',
+});
 
 export type AnalyzeOutcome =
   | { kind: 'ok'; analysis: StoredAnalysis }
@@ -58,27 +64,21 @@ export async function requestAnalysis(
     regime: declared.regime ?? null,
     documents: documents.map(({ kind, fileName, text, truncated }) => ({ kind, fileName, text, truncated })),
   });
-  if (body.length > MAX_BODY_CHARS) {
-    return {
-      kind: 'error',
-      message:
-        'Le bulletin et les documents sont trop volumineux pour être envoyés ensemble (4 Mo au total). Retirez un document ou joignez seulement les extraits utiles.',
-    };
-  }
+  if (body.length > MAX_BODY_CHARS) return tooLarge(documents.length > 0);
 
   let res: Response;
   try {
-    res = await fetch(`${API}/api/analyze`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body,
-    });
+    res = await postJson('/api/analyze', body);
   } catch {
     return { kind: 'retry', message: 'Serveur injoignable. Réessayez dans un instant.' };
   }
 
   if (res.ok) {
-    return { kind: 'ok', analysis: (await res.json()) as StoredAnalysis };
+    try {
+      return { kind: 'ok', analysis: (await res.json()) as StoredAnalysis };
+    } catch {
+      return { kind: 'retry', message: 'La réponse du serveur est arrivée incomplète. Réessayez.' };
+    }
   }
 
   let error: string | undefined;
@@ -111,12 +111,18 @@ export async function requestAnalysis(
         kind: 'error',
         message: 'Un des documents complémentaires n’a pas pu être utilisé. Retirez-le puis réessayez.',
       };
-    case 'not_pdf':
     case 'too_large':
+      return tooLarge(documents.length > 0);
+    case 'not_pdf':
     case 'empty':
     case 'missing_pdf':
       return { kind: 'error', message: 'Fichier PDF non valide.' };
     default:
+      // réponses de l'hébergeur, sans corps JSON
+      if (res.status === 413) return tooLarge(documents.length > 0);
+      if (res.status >= 502 && res.status <= 504) {
+        return { kind: 'retry', message: 'Le serveur a mis trop de temps à répondre. Réessayez.' };
+      }
       return { kind: 'error', message: `Erreur serveur (${res.status}).` };
   }
 }

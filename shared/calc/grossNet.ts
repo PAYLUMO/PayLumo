@@ -76,6 +76,27 @@ function neutralRate(netTaxable: number, at: ResolvedReferentiel): number {
   return at.pas ? neutralPasRate(netTaxable, at.pas.grid, at.pas.topRate) : neutralPasRate(netTaxable);
 }
 
+/** Taux de prélèvement saisi par l'utilisateur ; null : on prend la grille. */
+function customRate(rate: number | null | undefined): number | null {
+  return rate != null && Number.isFinite(rate) ? Math.max(0, rate) : null;
+}
+
+/** Ajoute le prélèvement à la source et le net payé à un calcul de cotisations. */
+function withTax(
+  partial: Omit<CalcResult, 'pasRate' | 'pasIsDefault' | 'pas' | 'netPaid'>,
+  custom: number | null,
+  at: ResolvedReferentiel,
+): CalcResult {
+  const pasRate = custom ?? neutralRate(partial.netTaxable, at);
+  const pas = roundCents((Math.max(0, partial.netTaxable) * pasRate) / 100);
+  return { ...partial, pasRate, pasIsDefault: custom == null, pas, netPaid: roundCents(partial.netBeforeTax - pas) };
+}
+
+/** Même calcul sans arrondi, pour le solveur net → brut. */
+function paidNet(netBeforeTax: number, netTaxable: number, custom: number | null, at: ResolvedReferentiel): number {
+  return netBeforeTax - (Math.max(0, netTaxable) * (custom ?? neutralRate(netTaxable, at))) / 100;
+}
+
 function buildRules(statut: Statut, rates: RateRef[]): Rule[] {
   return rates.filter((r) => {
     if (r.employee?.kind !== 'fixed' || r.employee.rate <= 0) return false;
@@ -165,22 +186,12 @@ export function grossToNet(input: CalcInput): CalcResult {
 
   const netBeforeTax = roundCents(gross - total - other);
   const netTaxable = roundCents(netBeforeTax + reintegrated);
-  const custom = input.pasRate != null && Number.isFinite(input.pasRate) ? Math.max(0, input.pasRate) : null;
-  const pasRate = custom ?? neutralRate(netTaxable, at);
-  const pas = roundCents((Math.max(0, netTaxable) * pasRate) / 100);
 
-  return {
-    gross,
-    lines,
-    contributions: roundCents(total),
-    otherDeductions: other,
-    netBeforeTax,
-    netTaxable,
-    pasRate,
-    pasIsDefault: custom == null,
-    pas,
-    netPaid: roundCents(netBeforeTax - pas),
-  };
+  return withTax(
+    { gross, lines, contributions: roundCents(total), otherDeductions: other, netBeforeTax, netTaxable },
+    customRate(input.pasRate),
+    at,
+  );
 }
 
 export type NetKind = 'beforeTax' | 'paid';
@@ -225,15 +236,12 @@ export function grossFromNet(
   const at = currentReferential(opts.date);
   const rules = buildRules(opts.statut, at.rates.rates);
   const other = Math.max(0, opts.otherDeductions ?? 0);
-  const custom = opts.pasRate != null && Number.isFinite(opts.pasRate) ? Math.max(0, opts.pasRate) : null;
+  const custom = customRate(opts.pasRate);
 
   return searchGrossForNet(target, (g) => {
     const { total, reintegrated } = apply(g, rules, at);
     const nb = g - total - other;
-    if (kind === 'beforeTax') return nb;
-    const nt = nb + reintegrated;
-    const rate = custom ?? neutralRate(nt, at);
-    return nb - (Math.max(0, nt) * rate) / 100;
+    return kind === 'beforeTax' ? nb : paidNet(nb, nb + reintegrated, custom, at);
   });
 }
 
@@ -279,22 +287,12 @@ export function grossToNetFlat(input: FlatCalcInput): CalcResult {
   const at = currentReferential(input.date);
   const reintegration = roundCents((csgBase(gross, at) * fixedReintegrationRate(at)) / 100);
   const netTaxable = roundCents(netBeforeTax + reintegration);
-  const custom = input.pasRate != null && Number.isFinite(input.pasRate) ? Math.max(0, input.pasRate) : null;
-  const pasRate = custom ?? neutralRate(netTaxable, at);
-  const pas = roundCents((Math.max(0, netTaxable) * pasRate) / 100);
 
-  return {
-    gross,
-    lines: [],
-    contributions,
-    otherDeductions: other,
-    netBeforeTax,
-    netTaxable,
-    pasRate,
-    pasIsDefault: custom == null,
-    pas,
-    netPaid: roundCents(netBeforeTax - pas),
-  };
+  return withTax(
+    { gross, lines: [], contributions, otherDeductions: other, netBeforeTax, netTaxable },
+    customRate(input.pasRate),
+    at,
+  );
 }
 
 /** Net → brut mensuel, à taux de charges choisi librement. */
@@ -305,15 +303,12 @@ export function grossFromNetFlat(
 ): number | null {
   const rate = clamp(opts.chargeRatePct, 0, 100);
   const other = Math.max(0, opts.otherDeductions ?? 0);
-  const custom = opts.pasRate != null && Number.isFinite(opts.pasRate) ? Math.max(0, opts.pasRate) : null;
+  const custom = customRate(opts.pasRate);
   const at = currentReferential(opts.date);
 
   return searchGrossForNet(target, (g) => {
-    const contributions = (g * rate) / 100;
-    const nb = g - contributions - other;
+    const nb = g - (g * rate) / 100 - other;
     if (kind === 'beforeTax') return nb;
-    const nt = nb + (csgBase(g, at) * fixedReintegrationRate(at)) / 100;
-    const r = custom ?? neutralRate(nt, at);
-    return nb - (Math.max(0, nt) * r) / 100;
+    return paidNet(nb, nb + (csgBase(g, at) * fixedReintegrationRate(at)) / 100, custom, at);
   });
 }

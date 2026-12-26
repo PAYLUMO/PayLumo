@@ -42,34 +42,9 @@ export function smicAt(dateISO: string): SmicPeriod {
 /** Durée légale mensuelle (35 h/semaine). */
 export const DUREE_LEGALE_MENSUELLE = 151.67;
 
-/**
- * Seuils exprimés en multiples de SMIC pour les taux réduits patronaux.
- * - Maladie : 7 % au lieu de 13 % si rémunération annuelle <= 2,5 SMIC.
- * - Allocations familiales : 3,45 % au lieu de 5,25 % si <= 3,5 SMIC.
- */
-export const SEUIL_MALADIE_REDUIT_SMIC = 2.5;
-export const SEUIL_FAMILLE_REDUIT_SMIC = 3.5;
-
 /** CSG/CRDS : abattement d'assiette de 1,75 % (assiette = 98,25 % du brut)
  *  dans la limite de 4 PASS ; au-delà, assiette = 100 %. */
 export const CSG_ABATTEMENT = 0.0175;
-export const CSG_ABATTEMENT_PLAFOND = 4 * PASS;
-
-/** Heures supplémentaires. */
-export const HS_REDUCTION_SALARIALE_TAUX = 11.31; // % (loi du 1er janv. 2019)
-export const HS_EXO_FISCALE_PLAFOND_ANNUEL = 7500; // € de net imposable / an
-export const HS_MAJORATION_DEFAUT_25 = 25; // %
-export const HS_MAJORATION_DEFAUT_50 = 50; // %
-
-/** Acquisition de congés payés : 2,5 jours ouvrables par mois travaillé. */
-export const CP_ACQUISITION_MENSUELLE_JOURS = 2.5;
-
-/** Tranches (bornes en euros mensuels). */
-export const TRANCHE_1_MAX = PMSS; // 0 → 1 PMSS
-export const TRANCHE_2_MAX = 8 * PMSS; // 1 → 8 PMSS (retraite complémentaire)
-export const TRANCHE_A_MAX = PMSS;
-export const TRANCHE_B_MAX = 4 * PMSS;
-export const CHOMAGE_PLAFOND = 4 * PMSS; // assiette chômage plafonnée à 4 PMSS
 
 export interface TrancheBornes {
   t1: number; // part <= 1 PMSS

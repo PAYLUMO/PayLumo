@@ -15,6 +15,7 @@ export function HistoryPage() {
   }, []);
 
   const remove = async (id: string) => {
+    if (!confirm('Supprimer cette analyse ? Action irréversible.')) return;
     await deleteAnalysis(id);
     setItems((prev) => prev?.filter((i) => i.id !== id) ?? null);
   };
@@ -55,7 +56,7 @@ export function HistoryPage() {
                   <span className="block text-xs text-muted">
                     {formatDateTimeFr(a.createdAt)} ·{' '}
                     {erreur > 0
-                      ? `${erreur} erreur${erreur > 1 ? 's' : ''}`
+                      ? `${erreur} anomalie${erreur > 1 ? 's' : ''}`
                       : avertissement > 0
                         ? `${avertissement} à vérifier`
                         : 'aucune anomalie'}

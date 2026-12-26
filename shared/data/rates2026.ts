@@ -339,12 +339,6 @@ export const RATES_2026: RateRef[] = [
   },
 ];
 
-const BY_CODE = new Map<string, RateRef>(RATES_2026.map((r) => [r.code, r]));
-
-export function rateByCode(code: string | undefined): RateRef | undefined {
-  return code ? BY_CODE.get(code) : undefined;
-}
-
 /** Tolérance par défaut, en points de %. Les taux salariaux sont exacts ;
  *  on laisse une marge minime pour les arrondis d'affichage. */
 export const DEFAULT_RATE_TOLERANCE_POINTS = 0.03;

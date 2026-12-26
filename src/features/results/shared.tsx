@@ -66,9 +66,3 @@ export function Row({
     </div>
   );
 }
-
-export function ConfidencePill({ value }: { value: number }) {
-  const pct = Math.round(value * 100);
-  const tone = pct >= 80 ? 'ok' : pct >= 55 ? 'warn' : 'error';
-  return <Badge tone={tone}>Lecture {pct} %</Badge>;
-}

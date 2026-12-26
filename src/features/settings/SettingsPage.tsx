@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { Card, SectionTitle, Button } from '@/components/ui';
 import { useTheme } from '@/app/theme';
+import { usePaymentConfig } from '@/features/payment/usePaymentConfig';
 import { currentReferential } from '@shared/data/referentiel';
 import { formatEuro } from '@shared/lib/money';
 import { clearAllAnalyses, listAnalyses } from '@/lib/storage';
@@ -9,6 +10,7 @@ import { clearAllAnalyses, listAnalyses } from '@/lib/storage';
 export function SettingsPage() {
   const { mode, setMode } = useTheme();
   const [count, setCount] = useState<number | null>(null);
+  const payOnly = usePaymentConfig()?.codeRequired === false;
   const now = currentReferential();
   const year = now.date.slice(0, 4);
 
@@ -33,6 +35,7 @@ export function SettingsPage() {
             <button
               key={m}
               type="button"
+              aria-pressed={mode === m}
               onClick={() => setMode(m)}
               className={
                 'rounded-lg border px-3 py-1.5 text-sm ' +
@@ -53,9 +56,17 @@ export function SettingsPage() {
           Accès
         </h3>
         <p className="mt-1 text-sm text-muted">
-          L’analyse est réservée aux personnes disposant d’un <strong className="text-[rgb(var(--text))]">code d’accès</strong>,
-          demandé au moment de lancer l’analyse — sans compte ni paiement. Le comparateur de
-          salaire et l’exemple d’analyse restent librement accessibles.
+          {payOnly ? (
+            <>L’analyse d’un bulletin se paie à l’unité, au moment de la lancer — sans compte.</>
+          ) : (
+            <>
+              L’analyse est réservée aux personnes disposant d’un{' '}
+              <strong className="text-[rgb(var(--text))]">code d’accès</strong>, demandé au moment de la
+              lancer — sans compte.
+            </>
+          )}{' '}
+          Le calculateur, le comparateur de salaire et l’exemple d’analyse restent librement
+          accessibles.
         </p>
       </Card>
 

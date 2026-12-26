@@ -16,7 +16,7 @@ export default defineConfig({
         name: 'PayLumo — Analyse de bulletin de paie',
         short_name: 'PayLumo',
         description:
-          'Analysez votre bulletin de paie : taux comparés au barème 2026, décomposition brut → net, chaque cotisation expliquée.',
+          'Analysez votre bulletin de paie : taux comparés aux barèmes 2026 et 2027, décomposition brut → net, chaque cotisation expliquée.',
         lang: 'fr',
         theme_color: '#288d3f',
         background_color: '#ffffff',
