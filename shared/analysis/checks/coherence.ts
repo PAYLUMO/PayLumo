@@ -131,7 +131,7 @@ export function checkGrossToNet(ctx: AnalysisContext): Finding[] {
           `Net avant impôt (${formatEuro(p.netAvantImpot.value)}) − prélèvement à la source ` +
           `(${formatEuro(p.pas.amount.value)}) = ${formatEuro(expectedPaye)}, ` +
           `mais le net payé affiché est ${formatEuro(p.netAPayer.value)}. ` +
-          whatToDo,
+          'Vérifiez le montant réellement viré. Si aucun acompte ni saisie n’explique cet écart, demandez l’explication à votre gestionnaire de paie.',
         expected: formatEuro(expectedPaye),
         found: formatEuro(p.netAPayer.value),
         // Pas d'impact en euros : une autre retenue après impôt (acompte,
