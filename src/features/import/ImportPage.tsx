@@ -584,8 +584,9 @@ export function ImportPage() {
               politique de confidentialité
             </Link>
             . Votre <strong>numéro de sécurité sociale et votre adresse sont masqués dans ce
-            navigateur</strong> avant l’envoi. Le PDF est ensuite lu puis supprimé — il n’est pas
-            conservé ; de même pour le texte des documents complémentaires.
+            navigateur</strong> avant l’envoi. <strong>PayLumo ne garde ni votre bulletin ni vos
+            documents.</strong> Notre prestataire d’IA, Anthropic, les efface sous 30 jours et ne s’en
+            sert pas pour entraîner ses modèles.
           </p>
         </Card>
       )}
@@ -647,7 +648,7 @@ export function ImportPage() {
         <p>
           Le pré-contrôle et le <strong>masquage du n° de sécurité sociale et de l’adresse</strong>{' '}
           se font dans votre navigateur. Le PDF est ensuite envoyé pour être lu (IA) puis analysé,{' '}
-          <strong>sans être conservé</strong>. Le résultat est gardé uniquement dans ce navigateur,
+          <strong>sans être enregistré par PayLumo</strong>. Le résultat est gardé uniquement dans ce navigateur,
           sous <em>Historique</em>. Ni votre nom, ni votre adresse, ni votre n° de sécurité sociale
           ne sont enregistrés.
         </p>

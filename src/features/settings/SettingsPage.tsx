@@ -99,7 +99,7 @@ export function SettingsPage() {
         <p className="mt-1 text-sm text-muted">
           {count == null
             ? 'Chargement…'
-            : `${count} analyse${count > 1 ? 's' : ''} stockée${count > 1 ? 's' : ''} dans ce navigateur (IndexedDB). Le PDF envoyé pour analyse n’est pas conservé par le serveur.`}
+            : `${count} analyse${count > 1 ? 's' : ''} stockée${count > 1 ? 's' : ''} dans ce navigateur (IndexedDB). Le PDF envoyé pour analyse n’est pas enregistré par PayLumo.`}
         </p>
         <Button variant="danger" size="sm" className="mt-3" onClick={wipe} disabled={!count}>
           Effacer toutes mes analyses

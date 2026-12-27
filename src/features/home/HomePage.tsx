@@ -33,8 +33,8 @@ const FEATURES = [
   },
   {
     icon: Lock,
-    title: 'PDF non conservé',
-    text: 'Le bulletin est lu puis analysé sur nos serveurs, sans être stocké. Résultat gardé dans votre navigateur.',
+    title: 'PDF non gardé',
+    text: 'PayLumo ne conserve pas votre bulletin. Le résultat reste dans votre navigateur.',
   },
 ];
 
