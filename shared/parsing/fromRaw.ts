@@ -79,6 +79,21 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       ),
   );
 
+  // Régularisation sur assiette négative : la somme est rendue au salarié. Elle reste
+  // négative si le bulletin l'imprime ainsi, ou si son total salarié ne tombe juste
+  // qu'avec ce signe. Partout ailleurs, une retenue est notée en positif, quel que
+  // soit le signe imprimé.
+  const isRegul = (c: (typeof realContribs)[number]) => c.base != null && c.base < 0;
+  const totalSal = raw.contributionsTotal?.employee;
+  const sumSal = (rows: typeof realContribs) =>
+    rows.reduce((s, c) => s + Math.abs(c.employeeAmount ?? 0), 0);
+  const totalConfirmsRefund =
+    totalSal != null &&
+    Math.abs(sumSal(realContribs) - Math.abs(totalSal)) > 0.05 &&
+    Math.abs(sumSal(realContribs) - 2 * sumSal(realContribs.filter(isRegul)) - Math.abs(totalSal)) <= 0.05;
+  const isRefund = (c: (typeof realContribs)[number]) =>
+    isRegul(c) && (totalConfirmsRefund || (c.employeeAmount ?? 0) < 0 || (c.employerAmount ?? 0) < 0);
+
   const contributions: ContributionLine[] = realContribs.map((c) => {
     const section = (c.section ?? undefined) as ContribCategory | undefined;
     const entry = matchCanonical(c.label, { section, statut, regime });
@@ -102,16 +117,17 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       line.employer = { amount: valued(Math.abs(c.employerAmount ?? c.employeeAmount), C) };
       return line;
     }
+    const signed = (amount: number) => (isRefund(c) ? -Math.abs(amount) : Math.abs(amount));
     if (c.employeeRate != null || c.employeeAmount != null) {
       line.employee = {
         rate: c.employeeRate != null ? valued(c.employeeRate, C) : undefined,
-        amount: c.employeeAmount != null ? valued(Math.abs(c.employeeAmount), C) : undefined,
+        amount: c.employeeAmount != null ? valued(signed(c.employeeAmount), C) : undefined,
       };
     }
     if (c.employerRate != null || c.employerAmount != null) {
       line.employer = {
         rate: c.employerRate != null ? valued(c.employerRate, C) : undefined,
-        amount: c.employerAmount != null ? valued(Math.abs(c.employerAmount), C) : undefined,
+        amount: c.employerAmount != null ? valued(signed(c.employerAmount), C) : undefined,
       };
     }
     return line;

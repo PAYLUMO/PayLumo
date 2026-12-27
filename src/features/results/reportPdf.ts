@@ -194,7 +194,7 @@ export async function buildReportPdf(analysis: StoredAnalysis): Promise<Uint8Arr
   if (gross > 0) {
     const sal =
       p.contributionsTotal?.employee?.value ??
-      p.contributions.reduce((n, c) => n + Math.abs(c.employee?.amount?.value ?? 0), 0);
+      p.contributions.reduce((n, c) => n + (c.employee?.amount?.value ?? 0), 0);
     const tax = p.pas?.amount?.value ?? 0;
     const other = netDeductions(p).amount;
     const net = p.netAPayer.value || gross - sal - tax - other;

@@ -12,7 +12,7 @@ export function MoneyMap({ payslip }: { payslip: Payslip }) {
   const totalSal =
     payslip.contributionsTotal?.employee?.value ??
     roundCents(
-      payslip.contributions.reduce((s, c) => s + Math.abs(c.employee?.amount?.value ?? 0), 0),
+      payslip.contributions.reduce((s, c) => s + (c.employee?.amount?.value ?? 0), 0),
     );
   const pas = payslip.pas?.amount?.value ?? 0;
   const other = netDeductions(payslip);

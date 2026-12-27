@@ -48,4 +48,35 @@ describe('erreurs de lecture rattrapées sans fausse alerte', () => {
     expect(mutuelle?.employer?.amount?.value).toBe(27);
     expect(ids(raw).filter((id) => id.startsWith('calc:COMPLEMENTAIRE_SANTE'))).toEqual([]);
   });
+
+  it('régularisation imprimée sans signe : le total salarié donne le sens', () => {
+    const raw = sain();
+    const avant = raw.contributions.reduce((s, c) => s + Math.abs(c.employeeAmount ?? 0), 0);
+    raw.contributions = [
+      ...raw.contributions,
+      { label: 'Complémentaire Tranche 2', section: 'RETRAITE', base: -500, employeeRate: 8.64, employeeAmount: 43.2, employerRate: null, employerAmount: 64.75 },
+    ];
+    raw.contributionsTotal = { employee: Math.round((avant - 43.2) * 100) / 100, employer: null };
+    const line = payslipFromRaw(raw).contributions.at(-1);
+    expect(line?.employee?.amount?.value).toBe(-43.2);
+    expect(line?.employer?.amount?.value).toBe(-64.75);
+  });
+
+  it('régularisation sur assiette négative : les montants restent négatifs', () => {
+    const raw = sain();
+    const regul = {
+      label: 'Complémentaire Tranche 2',
+      section: 'RETRAITE' as const,
+      base: -500,
+      employeeRate: 8.64,
+      employeeAmount: -43.2,
+      employerRate: null,
+      employerAmount: -64.75,
+    };
+    raw.contributions = [...raw.contributions, regul];
+    const line = payslipFromRaw(raw).contributions.at(-1);
+    expect(line?.employee?.amount?.value).toBe(-43.2);
+    expect(line?.employer?.amount?.value).toBe(-64.75);
+    expect(ids(raw).filter((id) => id.startsWith('calc:RETRAITE_COMPLEMENTAIRE_T2'))).toEqual([]);
+  });
 });

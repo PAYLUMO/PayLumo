@@ -37,7 +37,7 @@ export function costBreakdown(payslip: Payslip): CostBreakdown | null {
   if (gross <= 0) return null;
 
   const perLinePat = roundCents(
-    payslip.contributions.reduce((s, c) => s + Math.abs(c.employer?.amount?.value ?? 0), 0),
+    payslip.contributions.reduce((s, c) => s + (c.employer?.amount?.value ?? 0), 0),
   );
   const totalFromBulletin =
     payslip.contributionsTotal?.employer?.value ??
@@ -49,7 +49,7 @@ export function costBreakdown(payslip: Payslip): CostBreakdown | null {
   const totalSal =
     payslip.contributionsTotal?.employee?.value ??
     roundCents(
-      payslip.contributions.reduce((s, c) => s + Math.abs(c.employee?.amount?.value ?? 0), 0),
+      payslip.contributions.reduce((s, c) => s + (c.employee?.amount?.value ?? 0), 0),
     );
   const pas = payslip.pas?.amount?.value ?? 0;
   const otherDeductions = netDeductions(payslip).amount;

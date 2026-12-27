@@ -189,10 +189,10 @@ export function checkRateLines(ctx: AnalysisContext): Finding[] {
       }
 
       // 2) Cohérence base × taux = montant
-      const amount = part.amount?.value;
+      // négatif sur une régularisation : le calcul se vérifie en valeur absolue
+      const amount = part.amount ? Math.abs(part.amount.value) : null;
       if (isCalcCheckable(part, base) && amount != null && foundRate != null && base != null) {
-        // `amount` est toujours une magnitude positive (voir fromRaw.ts/extract.ts) ;
-        // `base` peut être négative (régularisation) — on compare donc en valeur absolue.
+        // `base` peut être négative (régularisation)
         const theoretical = Math.abs(roundCents((base * foundRate) / 100));
         // la mutuelle se calcule en % du plafond, même quand la base imprimée est différente
         const onCeiling =
