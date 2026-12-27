@@ -75,7 +75,7 @@ export function MentionsLegales() {
         </li>
         <li>
           Immatriculation au Registre national des entreprises (RNE)
-          {EDITOR.rcsCity ? ` et au RCS de ${EDITOR.rcsCity}` : ''}
+          {EDITOR.rcsCity ? ` et au RCS ${/^[AEIOUÉÈ]/i.test(EDITOR.rcsCity) ? "d’" : "de "}${EDITOR.rcsCity}` : ''}
         </li>
         <li>
           Adresse : <Field value={EDITOR.address} label="adresse de l’entreprise" />
