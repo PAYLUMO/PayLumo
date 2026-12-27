@@ -114,7 +114,23 @@ describe('paiement : garde-fous', () => {
 
   it('clés réelles : le paiement suffit', () => {
     const env = { STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_PUBLISHABLE_KEY: 'pk_live_x', VERCEL_ENV: 'production' };
-    expect(paymentConfig(env)).toMatchObject({ enabled: true, test: false, codeRequired: false });
+    expect(paymentConfig(env)).toMatchObject({ enabled: true, test: false, codeRequired: false, codeAccepted: false });
+  });
+
+  it('clés réelles : le code d’accès n’ouvre plus rien, même correct', async () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_live_x');
+    const res = await post('/api/analyze', { pdf: PDF_B64, code: 'code-de-test' });
+    expect(res.status).toBe(402);
+    expect(runAnalysis).not.toHaveBeenCalled();
+    // configuration réelle incomplète : on ne rouvre pas l'accès par code
+    vi.stubEnv('STRIPE_PUBLISHABLE_KEY', '');
+    expect((await post('/api/analyze', { pdf: PDF_B64, code: 'code-de-test' })).status).toBe(402);
+    expect(runAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('pas de paiement ouvert sans la case cochée', async () => {
+    expect((await post('/api/payment-session', { offer: 'essentiel' })).status).toBe(400);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('sans clés : pas de paiement, le code reste la seule entrée', async () => {
@@ -125,7 +141,7 @@ describe('paiement : garde-fous', () => {
 
   it('le montant vient du serveur, et la somme est seulement réservée', async () => {
     create.mockResolvedValue({ id: SESSION, client_secret: 'secret' });
-    const res = await post('/api/payment-session', { offer: 'complet', amount: 1 });
+    const res = await post('/api/payment-session', { offer: 'complet', amount: 1, consent: true });
     expect(res.status).toBe(200);
     const params = create.mock.calls[0][0];
     expect(params.line_items[0].price_data.unit_amount).toBe(499);

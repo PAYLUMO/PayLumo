@@ -154,8 +154,10 @@ export function ImportPage() {
     DOC_SLOTS.map((slot) => docs[slot.kind]).filter((d): d is LoadedDoc => Boolean(d)),
   );
   const ready = offer !== null && accepted && docLoading === null;
+  /** paiement réel ouvert : le code d'accès n'existe plus. */
+  const paymentOnly = !pay.codeAccepted;
   const needsCode = pay.codeRequired && code.trim() === '';
-  const canLaunch = ready && (paidFor ? !needsCode : code.trim() !== '');
+  const canLaunch = ready && (paidFor ? !needsCode : !paymentOnly && code.trim() !== '');
   const canPay = pay.enabled && ready && !needsCode && !paidFor;
 
   const check = useCallback(async (file: File | undefined) => {
@@ -384,6 +386,7 @@ export function ImportPage() {
             </p>
           )}
 
+          {!paymentOnly && (
           <label className="block text-sm font-medium">
             Code d’accès
             {pay.enabled && !pay.codeRequired && (
@@ -407,6 +410,7 @@ export function ImportPage() {
               />
             </div>
           </label>
+          )}
 
           <label className="block text-sm font-medium">
             Convention collective{' '}
@@ -536,19 +540,25 @@ export function ImportPage() {
                 Payer {formatEuro(OFFERS[offer].price)} et analyser{pay.test ? ' (test)' : ''}
               </Button>
             )}
-            <Button
-              onClick={() => void analyze(file)}
-              disabled={!canLaunch}
-              variant={canPay && code.trim() === '' ? 'secondary' : undefined}
-            >
-              Analyser le bulletin
-              {attached.length > 0 ? ' et les documents' : ''}
-              {paidFor ? ' (paiement réservé)' : ''}
-            </Button>
+            {/* paiement seul : le bouton n'apparaît qu'une fois la somme réservée */}
+            {(!paymentOnly || paidFor) && (
+              <Button
+                onClick={() => void analyze(file)}
+                disabled={!canLaunch}
+                variant={canPay && code.trim() === '' ? 'secondary' : undefined}
+              >
+                Analyser le bulletin
+                {attached.length > 0 ? ' et les documents' : ''}
+                {paidFor ? ' (paiement réservé)' : ''}
+              </Button>
+            )}
             <Button variant="ghost" onClick={() => setPhase({ s: 'idle' })}>
               Changer de fichier
             </Button>
           </div>
+          {paymentOnly && !paidFor && !ready && (
+            <p className="text-xs text-muted">Choisissez une offre et cochez la case pour payer.</p>
+          )}
           {offer && !pay.enabled && (
             <p className="text-xs text-muted">
               Offre {OFFERS[offer].name} à {formatEuro(OFFERS[offer].price)} : rien n’est débité
@@ -567,7 +577,7 @@ export function ImportPage() {
           <p className="text-xs text-muted">
             En lançant l’analyse, vous acceptez les{' '}
             <Link to="/conditions" className="underline">
-              conditions d’utilisation
+              conditions générales
             </Link>{' '}
             et la{' '}
             <Link to="/confidentialite" className="underline">
@@ -614,6 +624,22 @@ export function ImportPage() {
             </span>
           )}
         </Card>
+      )}
+
+      {held && !busy && (
+        <p className="text-center text-xs text-muted">
+          Un paiement est réservé, pas encore débité.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              cancelPayment(held.id);
+              forget();
+            }}
+            className="font-semibold text-brand-700 underline dark:text-brand-300"
+          >
+            Renoncer au contrat ici
+          </button>
+        </p>
       )}
 
       <Card className="flex gap-3 surface-2 text-sm text-muted">

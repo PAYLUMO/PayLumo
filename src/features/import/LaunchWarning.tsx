@@ -1,4 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { EDITOR } from '@/features/legal/editor';
 
 /** Avertissement obligatoire avant tout lancement d'analyse. */
 export function LaunchWarning({
@@ -21,9 +23,24 @@ export function LaunchWarning({
       </p>
       <ul className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm">
         <li>
-          <strong>Aucun remboursement après le lancement.</strong> Dès que l’analyse par IA démarre,
-          des frais sont engagés côté PayLumo (lecture et analyse par IA). Vous renoncez donc à tout
-          remboursement, que le résultat vous convienne ou non.
+          <strong>Aucun remboursement</strong>, en raison des frais engagés par PayLumo pour chaque
+          analyse.
+        </li>
+        <li>
+          <strong>Une erreur ?</strong> Contactez le support
+          {EDITOR.email ? (
+            <>
+              {' '}
+              (<a href={`mailto:${EDITOR.email}`} className="underline">{EDITOR.email}</a>)
+            </>
+          ) : (
+            <>
+              {' '}
+              (coordonnées dans les{' '}
+              <Link to="/mentions-legales" className="underline">mentions légales</Link>)
+            </>
+          )}{' '}
+          : il vérifiera votre analyse et vous enverra la version corrigée.
         </li>
         <li>
           <strong>L’IA peut mal interpréter des lignes.</strong> Une ligne du bulletin (ou d’un
@@ -44,7 +61,11 @@ export function LaunchWarning({
           onChange={(e) => onChange(e.target.checked)}
           className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
         />
-        <span>J’ai compris : l’analyse n’est pas remboursable et l’IA peut se tromper.</span>
+        <span>
+          Je demande que l’analyse commence immédiatement et je reconnais perdre mon droit de
+          rétractation une fois qu’elle est entièrement réalisée. J’ai compris que l’IA peut se
+          tromper, et qu’il n’y a aucun remboursement.
+        </span>
       </label>
     </div>
   );

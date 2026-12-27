@@ -4,8 +4,8 @@ Analyse de bulletin de paie français : décompose le salaire, explique chaque
 cotisation et repère les erreurs potentielles en comparant les taux au **barème
 légal 2026**.
 
-- **Analyse débloquée par un code d'accès** (`PAYLUMO_ACCESS_CODE`, défaut
-  `ASSIATA`), sans compte ni paiement.
+- **Analyse payée à l'unité** par carte (Stripe), sans compte. Tant que le
+  paiement réel n'est pas ouvert, un code d'accès (`PAYLUMO_ACCESS_CODE`) la débloque.
 - **Import PDF uniquement.** Lecture (IA, repli local) + analyse **sur le serveur** ;
   le PDF n'est pas conservé. Le résultat est mis en cache dans le navigateur.
 - Le **comparateur de salaire** et l'**exemple d'analyse** sont libres d'accès.
@@ -86,12 +86,16 @@ source, SMIC, dépassement de plafond.
 
 ## Accès
 
-- L'analyse (`POST /api/analyze`) exige un **code d'accès** égal à
+- Avec des clés Stripe **réelles**, seul le paiement ouvre une analyse : aucun
+  code n'est accepté.
+- Sinon, l'analyse (`POST /api/analyze`) exige un **code d'accès** égal à
   `PAYLUMO_ACCESS_CODE` (défaut `ASSIATA`), comparé sans casse ni espaces.
 - Le client mémorise le code dans `sessionStorage` pour la session en cours.
 - Rate-limit par IP en mémoire (`RATE_LIMIT_PER_HOUR`, défaut 30) — pour la prod,
   brancher Vercel KV / Upstash.
-- Stripe a été retiré (paiement à réintroduire plus tard si besoin).
+- Paiement Stripe : somme réservée, puis débitée si l'analyse aboutit
+  (`server/payment.ts`).
+- Avant d'ouvrir le paiement réel : vérifier `src/features/legal/editor.ts` (date de mise en ligne).
 
 ## Déploiement (Vercel)
 
@@ -113,7 +117,7 @@ BOSS, « Chiffr'Agirc-Arrco 2026 », SMIC au 1er janvier (12,02 €) puis 1er ju
 - PDF scannés non pris en charge (OCR prévu).
 - Structured outputs Anthropic : schéma Zod `nullable` **vérifié** accepté par
   l'API (`npm run verify:claude`).
-- À venir : réintroduction éventuelle du paiement ; build Android (Capacitor),
+- À venir : build Android (Capacitor),
   iOS ; upgrade du comparateur INSEE (vrais jeux de données).
 
 ## Avertissement

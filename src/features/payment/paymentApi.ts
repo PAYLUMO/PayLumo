@@ -6,10 +6,11 @@ export interface PaymentConfig {
   publishableKey: string | null;
   test: boolean;
   codeRequired: boolean;
+  codeAccepted: boolean;
 }
 
 /** Sans réponse du serveur : pas de paiement, accès par code comme avant. */
-export const NO_PAYMENT: PaymentConfig = { enabled: false, publishableKey: null, test: true, codeRequired: true };
+export const NO_PAYMENT: PaymentConfig = { enabled: false, publishableKey: null, test: true, codeRequired: true, codeAccepted: true };
 
 export async function fetchPaymentConfig(): Promise<PaymentConfig> {
   try {
@@ -23,7 +24,7 @@ export async function fetchPaymentConfig(): Promise<PaymentConfig> {
 }
 
 export async function createCheckout(offer: OfferId): Promise<{ id: string; clientSecret: string }> {
-  const res = await postJson('/api/payment-session', JSON.stringify({ offer }));
+  const res = await postJson('/api/payment-session', JSON.stringify({ offer, consent: true }));
   if (!res.ok) throw new Error(`paiement indisponible (${res.status})`);
   return (await res.json()) as { id: string; clientSecret: string };
 }

@@ -91,6 +91,8 @@ export async function requestAnalysis(
   switch (error) {
     case 'bad_code':
       return { kind: 'bad_code', message: 'Code d’accès incorrect.' };
+    case 'payment_required':
+      return { kind: 'error', message: 'L’analyse se lance après le paiement. Rechargez la page puis réessayez.' };
     case 'payment_invalid':
     case 'payment_offer':
       return { kind: 'payment', message: 'Ce paiement ne peut plus être utilisé. Relancez le paiement ; rien n’a été débité pour cette tentative.' };

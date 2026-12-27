@@ -5,6 +5,8 @@
  *
  * Aucune base de données : l'état fait foi chez Stripe.
  *
+ * Clés RÉELLES : seul le paiement ouvre une analyse, aucun code n'est accepté.
+ *
  * Clés de TEST : les cartes de test sont publiques. Sur le site en production,
  * le code d'accès reste donc exigé en plus, sinon n'importe qui analyserait
  * gratuitement.
@@ -19,6 +21,8 @@ export interface PaymentConfig {
   test: boolean;
   /** true : le code d'accès reste obligatoire, même avec un paiement. */
   codeRequired: boolean;
+  /** false avec des clés réelles : un code d'accès n'ouvre plus rien. */
+  codeAccepted: boolean;
 }
 
 export function paymentConfig(env: NodeJS.ProcessEnv = process.env): PaymentConfig {
@@ -26,12 +30,15 @@ export function paymentConfig(env: NodeJS.ProcessEnv = process.env): PaymentConf
   const secret = (env.STRIPE_SECRET_KEY ?? '').trim();
   const publishableKey = (env.STRIPE_PUBLISHABLE_KEY ?? '').trim();
   const enabled = secret.length > 0 && publishableKey.length > 0;
-  const test = !/^(sk|rk)_live_/.test(secret);
+  // lu sur la seule clé secrète : une configuration réelle incomplète ne rouvre pas l'accès par code
+  const live = /^(sk|rk)_live_/.test(secret);
+  const test = !live;
   return {
     enabled,
     publishableKey: enabled ? publishableKey : null,
     test,
-    codeRequired: !enabled || (test && env.VERCEL_ENV === 'production'),
+    codeRequired: !live && (!enabled || env.VERCEL_ENV === 'production'),
+    codeAccepted: !live,
   };
 }
 
@@ -44,6 +51,9 @@ function stripe(): Stripe {
 export function setStripeForTests(fake: unknown): void {
   client = fake as Stripe | null;
 }
+
+/** Version du texte accepté dans `LaunchWarning`. */
+const CONSENT = 'execution-immediate-v1';
 
 export async function createCheckout(offer: OfferId): Promise<{ id: string; clientSecret: string }> {
   const session = await stripe().checkout.sessions.create({
@@ -64,8 +74,9 @@ export async function createCheckout(offer: OfferId): Promise<{ id: string; clie
         },
       },
     ],
-    metadata: { offer },
-    payment_intent_data: { capture_method: 'manual', metadata: { offer } },
+    // trace de la case cochée avant le paiement (exécution immédiate, droit de rétractation)
+    metadata: { offer, consent: CONSENT },
+    payment_intent_data: { capture_method: 'manual', metadata: { offer, consent: CONSENT } },
   });
   return { id: session.id, clientSecret: session.client_secret! };
 }

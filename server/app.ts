@@ -7,8 +7,9 @@
  *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 3 textes
  *   (convention collective, accord d'entreprise, autre) déjà extraits côté navigateur.
  *
- * L'analyse est débloquée par un code d'accès (`PAYLUMO_ACCESS_CODE`) ou par un
- * paiement réservé puis débité après succès (voir `payment.ts`).
+ * L'analyse est débloquée par un paiement réservé puis débité après succès (voir
+ * `payment.ts`), ou, tant que le paiement réel n'est pas ouvert, par un code
+ * d'accès (`PAYLUMO_ACCESS_CODE`).
  * Ne journalise ni ne stocke le contenu du PDF.
  */
 
@@ -118,9 +119,10 @@ app.get('/api/payment-config', (c) => c.json(paymentConfig()));
 app.post('/api/payment-session', async (c) => {
   if (!paymentConfig().enabled) return c.json({ error: 'payment_unavailable' }, 404);
   if (rateLimited(ipOf((n) => c.req.header(n)))) return c.json({ error: 'rate_limited' }, 429);
-  const body = (await c.req.json().catch(() => null)) as { offer?: unknown } | null;
+  const body = (await c.req.json().catch(() => null)) as { offer?: unknown; consent?: unknown } | null;
   const offer = body?.offer;
   if (!isOfferId(offer)) return c.json({ error: 'bad_offer' }, 400);
+  if (body?.consent !== true) return c.json({ error: 'consent_required' }, 400);
   try {
     return c.json(await createCheckout(offer));
   } catch (err) {
@@ -159,7 +161,11 @@ app.post('/api/analyze', async (c) => {
 
   const payment = paymentConfig();
   const usesPayment = payment.enabled && body.payment != null;
-  if ((!usesPayment || payment.codeRequired) && !codeOk(body.code)) return c.json({ error: 'bad_code' }, 401);
+  if (!payment.codeAccepted) {
+    if (!usesPayment) return c.json({ error: 'payment_required' }, 402);
+  } else if ((!usesPayment || payment.codeRequired) && !codeOk(body.code)) {
+    return c.json({ error: 'bad_code' }, 401);
+  }
 
   const decoded = decodePdf(body.pdf);
   if ('error' in decoded) return c.json({ error: decoded.error }, decoded.status);

@@ -84,7 +84,7 @@ export function Layout() {
           </Link>
           <span aria-hidden>·</span>
           <Link to="/conditions" className="hover:underline">
-            Conditions
+            CGV
           </Link>
         </div>
         <p className="mt-1">PayLumo — barèmes 2026 et 2027</p>

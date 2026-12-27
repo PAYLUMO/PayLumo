@@ -10,7 +10,7 @@ import { clearAllAnalyses, listAnalyses } from '@/lib/storage';
 export function SettingsPage() {
   const { mode, setMode } = useTheme();
   const [count, setCount] = useState<number | null>(null);
-  const payOnly = usePaymentConfig()?.codeRequired === false;
+  const payOnly = usePaymentConfig()?.codeAccepted === false;
   const now = currentReferential();
   const year = now.date.slice(0, 4);
 
