@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Calculator, FileSearch, Loader2, Lock, Scale, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Calculator, CalendarDays, Clock, FileCheck, FileSearch, Gift, Loader2, Lock, Scale, ShieldCheck, Sparkles } from 'lucide-react';
 import { BrandMark } from '@/components/Brand';
 import { Button, Card } from '@/components/ui';
 import { useAnalysisStore } from '@/app/store';
@@ -14,6 +14,15 @@ function isStaleChunkError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(msg);
 }
+
+const TOOLS = [
+  { to: '/calculateur?outil=solde-tout-compte', icon: FileCheck, title: 'Solde de tout compte', text: 'Licenciement, inaptitude, fin de CDD' },
+  { to: '/calculateur?outil=brut-net', icon: Calculator, title: 'Brut ↔ net', text: 'Passez de l’un à l’autre' },
+  { to: '/calculateur?outil=heures-sup', icon: Clock, title: 'Heures sup', text: 'Majorations à 25 % et 50 %' },
+  { to: '/calculateur?outil=13e-mois', icon: Gift, title: '13e mois', text: 'Votre part selon la présence' },
+  { to: '/calculateur?outil=mois-incomplet', icon: CalendarDays, title: 'Mois incomplet', text: 'Arrivée ou départ en cours de mois' },
+  { to: '/comparateur', icon: Scale, title: 'Comparer mon salaire', text: 'Métier, région, âge (INSEE)' },
+];
 
 const FEATURES = [
   {
@@ -103,37 +112,27 @@ export function HomePage() {
         )}
       </section>
 
-      <Link
-        to="/calculateur"
-        className="flex items-center gap-3 rounded-2xl border border-[rgb(var(--border))] p-4 transition-colors hover:surface-2"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">
-          <Calculator size={20} />
-        </span>
-        <div className="flex-1">
-          <h3 className="font-semibold">Calculateurs de paie — gratuit</h3>
-          <p className="text-sm text-muted">
-            Brut ↔ net, heures supplémentaires, mois incomplet et 13e mois.
-          </p>
-        </div>
-        <ArrowRight size={18} className="shrink-0 text-muted" />
-      </Link>
-
-      <Link
-        to="/comparateur"
-        className="flex items-center gap-3 rounded-2xl border border-[rgb(var(--border))] p-4 transition-colors hover:surface-2"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">
-          <Scale size={20} />
-        </span>
-        <div className="flex-1">
-          <h3 className="font-semibold">Comparer mon salaire — gratuit</h3>
-          <p className="text-sm text-muted">
-            Situez votre net par rapport à votre métier, votre région et votre âge (données INSEE).
-          </p>
-        </div>
-        <ArrowRight size={18} className="shrink-0 text-muted" />
-      </Link>
+      <nav aria-labelledby="outils" className="space-y-3">
+        <h2 id="outils" className="text-center text-lg font-bold">
+          Outils gratuits
+        </h2>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {TOOLS.map(({ to, icon: Icon, title, text }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                className="flex h-full flex-col items-center gap-2 rounded-2xl border border-[rgb(var(--border))] p-4 text-center transition-colors hover:surface-2"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">
+                  <Icon size={20} />
+                </span>
+                <span className="text-sm font-semibold">{title}</span>
+                <span className="text-xs text-muted">{text}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <section className="grid gap-3 sm:grid-cols-2">
         {FEATURES.map(({ icon: Icon, title, text }) => (

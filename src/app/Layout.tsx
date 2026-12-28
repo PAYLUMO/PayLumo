@@ -30,12 +30,12 @@ export function Layout() {
 
   return (
     <div className="mx-auto flex min-h-full max-w-3xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-[rgb(var(--bg))] px-4 py-3">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-1 border-b bg-[rgb(var(--bg))] px-2 py-3 sm:px-4">
         <NavLink to="/" aria-label="Accueil PayLumo">
           <BrandLockup className="h-11" />
         </NavLink>
-        <div className="flex items-center gap-1">
-          <nav className="hidden gap-1 sm:flex">
+        <div className="flex flex-1 items-center gap-1">
+          <nav className="flex flex-1 justify-evenly">
             {NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
@@ -43,14 +43,14 @@ export function Layout() {
                 end={end}
                 className={({ isActive }) =>
                   cx(
-                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium',
+                    'inline-flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-medium sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm',
                     isActive
                       ? 'bg-brand-100 text-brand-800 dark:bg-brand-900/50 dark:text-brand-200'
                       : 'hover:surface-2',
                   )
                 }
               >
-                <Icon size={16} />
+                <Icon size={16} className="shrink-0" />
                 {label}
               </NavLink>
             ))}
@@ -59,13 +59,13 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="flex-1 px-4 py-5 pb-24 sm:pb-8">
+      <main className="flex-1 px-4 py-5 pb-8">
         <Outlet key={pathname} />
       </main>
       {/* une nouvelle page s'ouvre en haut ; « retour » retrouve la position précédente */}
       <ScrollRestoration />
 
-      <footer className="mb-16 border-t px-4 py-3 text-center text-xs text-muted sm:mb-0">
+      <footer className="border-t px-4 py-3 text-center text-xs text-muted">
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
           <Link to="/comprendre" className="hover:underline">
             Comprendre
@@ -89,25 +89,6 @@ export function Layout() {
         </div>
         <p className="mt-1">PayLumo — barèmes 2026 et 2027</p>
       </footer>
-
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-[rgb(var(--bg))] sm:hidden">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              cx(
-                'flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium',
-                isActive ? 'text-brand-600 dark:text-brand-400' : 'text-muted',
-              )
-            }
-          >
-            <Icon size={20} />
-            {label}
-          </NavLink>
-        ))}
-      </nav>
     </div>
   );
 }
