@@ -2,12 +2,14 @@ import { useSearchParams } from 'react-router-dom';
 import { cx } from '@/components/ui';
 import { CalculatorPage } from './CalculatorPage';
 import { Overtime, PartialMonth, Thirteenth } from './PayTools';
+import { Settlement } from './Settlement';
 
 const TOOLS = [
   { id: 'brut-net', label: 'Brut ↔ net', Component: CalculatorPage },
   { id: 'heures-sup', label: 'Heures sup', Component: Overtime },
   { id: 'mois-incomplet', label: 'Mois incomplet', Component: PartialMonth },
   { id: '13e-mois', label: '13e mois', Component: Thirteenth },
+  { id: 'solde-tout-compte', label: 'Solde de tout compte', Component: Settlement },
 ] as const;
 
 /** Un seul onglet « Calculateur » regroupant les outils ; `?outil=` permet d'y renvoyer. */
@@ -17,7 +19,7 @@ export function CalculatorsPage() {
   const { Component } = current;
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Choisir un calculateur" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="group" aria-label="Choisir un calculateur" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {TOOLS.map((t) => (
           <button
             key={t.id}
