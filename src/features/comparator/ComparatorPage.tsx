@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Scale } from 'lucide-react';
+import { AnalysisPromo } from '@/components/AnalysisPromo';
 import { Card, SectionTitle } from '@/components/ui';
 import {
   AGE_BANDS,
@@ -224,6 +225,8 @@ export function ComparatorPage() {
           <p className="mt-1">À réactualiser chaque année.</p>
         </details>
       </Card>
+
+      <AnalysisPromo />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { Calculator, CalendarDays, Clock, FileCheck, Gift } from 'lucide-react';
+import { AnalysisPromo } from '@/components/AnalysisPromo';
 import { cx } from '@/components/ui';
 import { CalculatorPage } from './CalculatorPage';
 import { Overtime, PartialMonth, Thirteenth } from './PayTools';
@@ -38,6 +39,7 @@ export function CalculatorsPage() {
         ))}
       </div>
       <Component />
+      <AnalysisPromo />
     </div>
   );
 }
