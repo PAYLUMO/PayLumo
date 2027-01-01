@@ -14,5 +14,5 @@ export const EDITOR = {
   /** franchise en base ; à remplacer par le n° de TVA si l'entreprise y devient assujettie */
   vat: 'TVA non applicable, art. 293 B du CGI' as string | null,
   /** date de mise en ligne de ces textes, ex. « 5 janvier 2027 » */
-  updated: '27 décembre 2026' as string | null,
+  updated: '1er janvier 2027' as string | null,
 };

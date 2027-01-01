@@ -171,7 +171,7 @@ export function ImportPage() {
 
   const analyze = async (file: File, paymentId: string | null = paidFor, sendUnmasked = false) => {
     setPaying(false);
-    // Caviardage local (n° de sécurité sociale, adresse) avant l'envoi.
+    // Caviardage local (n° de sécurité sociale, adresse, IBAN) avant l'envoi.
     setPhase({ s: 'redacting', file });
     try {
       const redaction = await redactSensitive(file);
@@ -181,7 +181,7 @@ export function ImportPage() {
           file,
           unmasked: true,
           message:
-            'Le masquage de votre n° de sécurité sociale et de votre adresse n’a pas pu être fait sur ce fichier. Rien n’a été envoyé.' +
+            'Le masquage de vos données personnelles (n° de sécurité sociale, adresse, IBAN) n’a pas pu être fait sur ce fichier. Rien n’a été envoyé.' +
             (paymentId ? ' Rien n’a été débité : votre paiement reste réservé pour réessayer.' : ''),
         });
         return;
@@ -189,9 +189,10 @@ export function ImportPage() {
       const masked = [
         redaction.nirCount > 0 && 'n° de sécurité sociale',
         redaction.addressCount > 0 && 'adresse',
+        redaction.ibanCount > 0 && 'IBAN',
       ]
         .filter(Boolean)
-        .join(' et ');
+        .join(', ');
 
       setPhase({ s: 'analyzing', file, masked: masked || null });
       const tailored = await tailorDocuments(attached, file);
@@ -583,7 +584,7 @@ export function ImportPage() {
             <Link to="/confidentialite" className="underline">
               politique de confidentialité
             </Link>
-            . Votre <strong>numéro de sécurité sociale et votre adresse sont masqués dans ce
+            . Votre <strong>numéro de sécurité sociale, votre adresse et votre IBAN sont masqués dans ce
             navigateur</strong> avant l’envoi. <strong>PayLumo ne garde ni votre bulletin ni vos
             documents.</strong> Notre prestataire d’IA, Anthropic, les efface sous 30 jours et ne s’en
             sert pas pour entraîner ses modèles.
@@ -646,11 +647,11 @@ export function ImportPage() {
       <Card className="flex gap-3 surface-2 text-sm text-muted">
         <ShieldCheck size={20} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
         <p>
-          Le pré-contrôle et le <strong>masquage du n° de sécurité sociale et de l’adresse</strong>{' '}
+          Le pré-contrôle et le <strong>masquage du n° de sécurité sociale, de l’adresse et de l’IBAN</strong>{' '}
           se font dans votre navigateur. Le PDF est ensuite envoyé pour être lu (IA) puis analysé,{' '}
           <strong>sans être enregistré par PayLumo</strong>. Le résultat est gardé uniquement dans ce navigateur,
-          sous <em>Historique</em>. Ni votre nom, ni votre adresse, ni votre n° de sécurité sociale
-          ne sont enregistrés.
+          sous <em>Historique</em>. Ni votre nom, ni votre adresse, ni votre n° de sécurité sociale,
+          ni votre IBAN ne sont enregistrés.
         </p>
       </Card>
 

@@ -145,7 +145,7 @@ export function Confidentialite() {
           lançant l’analyse, vous demandez la lecture du document tel qu’il est.
         </li>
         <li>
-          <strong>Numéro de sécurité sociale et adresse</strong> : ils sont masqués dans votre
+          <strong>Numéro de sécurité sociale, adresse et IBAN</strong> : ils sont masqués dans votre
           navigateur avant l’envoi, quand ils sont repérés. Si le masquage ne peut pas être fait,
           rien n’est envoyé sans que vous le choisissiez.
         </li>
@@ -354,7 +354,7 @@ export function Conditions() {
       </p>
       <p>
         En cas d’erreur, contactez le support à <Email /> en joignant le rapport PDF de votre
-        analyse et votre bulletin (numéro de sécurité sociale et adresse masqués). Le support
+        analyse et votre bulletin (numéro de sécurité sociale, adresse et IBAN masqués). Le support
         vérifie l’analyse et vous envoie la version corrigée.
       </p>
       <p>

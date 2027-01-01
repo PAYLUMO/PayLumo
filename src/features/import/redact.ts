@@ -1,6 +1,6 @@
 /**
- * Caviardage local des données identifiantes (numéro de sécurité sociale et
- * adresse postale) avant l'envoi du bulletin.
+ * Caviardage local des données identifiantes (numéro de sécurité sociale,
+ * adresse postale et IBAN) avant l'envoi du bulletin.
  *
  * Le PDF est rendu en images (la couche texte disparaît), un rectangle opaque est
  * peint sur chaque zone repérée, puis un nouveau PDF est reconstruit. Ces données
@@ -11,6 +11,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { pdfjs, STANDARD_FONT_DATA_URL } from '@/features/parsing/pdf';
 import { findAddress } from './address';
+import { findIban } from './iban';
 import { findNir } from './nir';
 
 export interface RedactionResult {
@@ -20,6 +21,8 @@ export interface RedactionResult {
   nirCount: number;
   /** nombre de zones d'adresse masquées. */
   addressCount: number;
+  /** nombre d'IBAN masqués. */
+  ibanCount: number;
   /** vrai si le masquage n'a pas pu être fait : `file` est l'original. */
   failed: boolean;
 }
@@ -42,7 +45,7 @@ const RENDER_SCALE = 2.5;
 const JPEG_QUALITY = 0.82;
 
 /** Boîtes (espace utilisateur PDF) couvrant NIR + adresses sur une page. */
-function sensitiveBoxes(items: TextItem[]): { boxes: Box[]; nir: number; address: number } {
+function sensitiveBoxes(items: TextItem[]): { boxes: Box[]; nir: number; address: number; iban: number } {
   const glyphs = items
     .filter((it) => it.str && it.str.trim() !== '' && Array.isArray(it.transform))
     .map((it) => ({
@@ -64,6 +67,7 @@ function sensitiveBoxes(items: TextItem[]): { boxes: Box[]; nir: number; address
   const boxes: Box[] = [];
   let nir = 0;
   let address = 0;
+  let iban = 0;
 
   for (const line of lines) {
     line.sort((a, b) => a.x - b.x);
@@ -105,14 +109,15 @@ function sensitiveBoxes(items: TextItem[]): { boxes: Box[]; nir: number; address
 
     for (const hit of findNir(s)) if (push(hit.index, hit.end)) nir++;
     for (const hit of findAddress(s)) if (push(hit.index, hit.end)) address++;
+    for (const hit of findIban(s)) if (push(hit.index, hit.end)) iban++;
   }
 
-  return { boxes, nir, address };
+  return { boxes, nir, address, iban };
 }
 
 export async function redactSensitive(file: File): Promise<RedactionResult> {
   const src = new Uint8Array(await file.arrayBuffer());
-  const asIs: RedactionResult = { file, nirCount: 0, addressCount: 0, failed: false };
+  const asIs: RedactionResult = { file, nirCount: 0, addressCount: 0, ibanCount: 0, failed: false };
   const failed: RedactionResult = { ...asIs, failed: true };
 
   let doc: Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>;
@@ -130,15 +135,17 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
     const boxesByPage = new Map<number, Box[]>();
     let nirCount = 0;
     let addressCount = 0;
+    let ibanCount = 0;
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
       const tc = await page.getTextContent();
-      const { boxes, nir, address } = sensitiveBoxes(tc.items as TextItem[]);
+      const { boxes, nir, address, iban } = sensitiveBoxes(tc.items as TextItem[]);
       if (boxes.length) boxesByPage.set(p, boxes);
       nirCount += nir;
       addressCount += address;
+      ibanCount += iban;
     }
-    if (nirCount + addressCount === 0) return asIs;
+    if (nirCount + addressCount + ibanCount === 0) return asIs;
 
     const out = await PDFDocument.create();
     for (let p = 1; p <= doc.numPages; p++) {
@@ -183,6 +190,7 @@ export async function redactSensitive(file: File): Promise<RedactionResult> {
       file: new File([ab], name, { type: 'application/pdf' }),
       nirCount,
       addressCount,
+      ibanCount,
       failed: false,
     };
   } catch {

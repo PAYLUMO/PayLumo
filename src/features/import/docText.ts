@@ -8,6 +8,7 @@
 import type { DocSource } from '@shared/extraction';
 import { MAX_DOC_CHARS, type ReviewDocument } from '@shared/analysis/documentReview';
 import { findAddress } from './address';
+import { findIban } from './iban';
 import { findNir } from './nir';
 import { bulletinTerms, selectPassages, type DocLine } from './selectPassages';
 
@@ -47,7 +48,7 @@ export async function loadDocument(kind: DocSource, file: File): Promise<LoadRes
     };
   }
 
-  // « autre document » : on ne sait pas ce qu'il contient, on masque n° SS et adresses
+  // « autre document » : on ne sait pas ce qu'il contient, on masque n° SS, adresses et IBAN
   const lines = pdf.lines.map((l) => ({ page: l.page, text: kind === 'autre' ? maskPersonal(l.text) : l.text }));
   const { text, excerpts } = selectPassages(lines, MAX_DOC_CHARS);
   return {
@@ -56,9 +57,9 @@ export async function loadDocument(kind: DocSource, file: File): Promise<LoadRes
   };
 }
 
-/** Remplace les numéros de sécurité sociale et les adresses repérés par « [masqué] ». */
+/** Remplace les numéros de sécurité sociale et les adresses et les IBAN repérés par « [masqué] ». */
 export function maskPersonal(text: string): string {
-  const hits = [...findNir(text), ...findAddress(text)].sort((a, b) => b.index - a.index);
+  const hits = [...findNir(text), ...findAddress(text), ...findIban(text)].sort((a, b) => b.index - a.index);
   let out = text;
   let limit = text.length;
   for (const h of hits) {
