@@ -103,13 +103,14 @@ export function buildContext(
   let conventionIdcc: number | null = null;
   let conventionLabel: string | null = null;
   let conventionSource: ConventionSource = 'none';
-  const chosen = opts.userConvention ? findConventionByLabel(opts.userConvention) : undefined;
+  // un agent public n'a pas de convention collective
+  const chosen = opts.userConvention && !publicSector ? findConventionByLabel(opts.userConvention) : undefined;
   if (chosen) {
     conventionIdcc = chosen.idcc;
     conventionLabel = chosen.label;
     conventionSource = 'user';
   } else {
-    const detected = detectConvention(payslip.employer.convention);
+    const detected = publicSector ? null : detectConvention(payslip.employer.convention);
     if (detected) {
       conventionIdcc = detected.idcc;
       conventionLabel = detected.label;

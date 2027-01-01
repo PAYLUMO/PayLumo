@@ -1,3 +1,4 @@
+import { docLabel } from '@shared/analysis/documentReview';
 /**
  * Rapport PDF d'une analyse, fabriqué dans le navigateur (rien n'est envoyé).
  * Il reprend les mêmes données que l'écran, sans refaire aucun calcul métier.
@@ -45,7 +46,6 @@ const SEVERITY: Record<Severity, string> = {
   info: 'Remarque',
 };
 const VERDICT = { ecart: 'Écart', a_verifier: 'À vérifier', conforme: 'Conforme' } as const;
-const SOURCE = { convention: 'convention collective', accord: 'accord d’entreprise', autre: 'autre document' } as const;
 
 const FAMILY: Record<ContribCategory, string> = {
   SANTE: 'Santé',
@@ -350,7 +350,7 @@ export async function buildReportPdf(analysis: StoredAnalysis): Promise<Uint8Arr
   if (review) {
     title('Comparaison avec vos documents (interprétation par IA, à confirmer)');
     for (const d of review.documents.filter((d) => d.truncated)) {
-      write(`Document long (${SOURCE[d.kind]}) : seuls les passages repérés comme liés à la paie ont été comparés.`, { color: GREY });
+      write(`Document long (${docLabel(d.kind, review.publicSector)}) : seuls les passages repérés comme liés à la paie ont été comparés.`, { color: GREY });
     }
     if (review.status === 'unavailable') write('La comparaison n’a pas pu aboutir.');
     else if (review.observations.length === 0) write('Aucun point ne s’applique clairement à ce bulletin.');
@@ -359,7 +359,7 @@ export async function buildReportPdf(analysis: StoredAnalysis): Promise<Uint8Arr
       write(`${VERDICT[o.verdict]} - ${o.topic}`, { font: bold, after: 0 });
       write(`Sur le bulletin : ${[o.bulletinLine, o.onPayslip].filter(Boolean).join(' · ')}`, { size: 9, after: 0 });
       if (o.expected) write(`Le texte prévoit : ${o.expected}`, { size: 9, after: 0 });
-      write(`« ${o.quote} » (${SOURCE[o.source]}${o.reference ? `, ${o.reference}` : ''})`, { size: 8.5, color: GREY, after: 0 });
+      write(`« ${o.quote} » (${docLabel(o.source, review.publicSector)}${o.reference ? `, ${o.reference}` : ''})`, { size: 8.5, color: GREY, after: 0 });
       write(o.explanation, { size: 9, after: 7 });
     }
   }

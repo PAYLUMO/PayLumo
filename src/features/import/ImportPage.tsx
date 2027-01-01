@@ -66,7 +66,7 @@ type Phase =
   /** `unmasked` : le masquage a échoué, rien n'a été envoyé. */
   | { s: 'error'; message: string; file?: File; unmasked?: boolean };
 
-/** Les trois documents facultatifs de l'offre Complet. */
+/** Les documents facultatifs de l'offre Complet (salarié du privé). */
 const DOC_SLOTS: { kind: DocSource; label: string; hint: string }[] = [
   {
     kind: 'convention',
@@ -82,6 +82,35 @@ const DOC_SLOTS: { kind: DocSource; label: string; hint: string }[] = [
     kind: 'autre',
     label: 'Autre document (PDF)',
     hint: 'Par exemple le dernier barème des salaires. Évitez un document à votre nom (contrat, courrier). Sans rapport avec la paie, il n’est pas pris en compte.',
+  },
+];
+
+/** Les emplacements d'un agent public : ses primes sont souvent réparties dans plusieurs textes. */
+const PUBLIC_DOC_SLOTS: { kind: DocSource; label: string; hint: string }[] = [
+  {
+    kind: 'convention',
+    label: 'Délibération sur les primes (PDF)',
+    hint: 'Le régime indemnitaire voté par votre employeur (RIFSEEP, IFSE, CIA, sujétions).',
+  },
+  {
+    kind: 'accord',
+    label: 'Accord ou règlement interne (PDF)',
+    hint: 'Facultatif : temps de travail, dimanches, astreintes, congés.',
+  },
+  {
+    kind: 'autre',
+    label: 'Autre document (PDF)',
+    hint: 'Par exemple le barème des indemnités. Évitez un document à votre nom (arrêté individuel, courrier).',
+  },
+  {
+    kind: 'delib2',
+    label: '2e délibération (PDF)',
+    hint: 'Facultatif : dimanches et jours fériés, contraintes horaires, astreintes.',
+  },
+  {
+    kind: 'delib3',
+    label: '3e délibération (PDF)',
+    hint: 'Facultatif : travaux dangereux ou salissants, autres primes.',
   },
 ];
 
@@ -153,7 +182,7 @@ export function ImportPage() {
   /** les textes qui partiront avec le bulletin, selon l'offre choisie. */
   const attached = documentsForOffer(
     offer,
-    DOC_SLOTS.map((slot) => docs[slot.kind]).filter((d): d is LoadedDoc => Boolean(d)),
+    (sector === 'public' ? PUBLIC_DOC_SLOTS : DOC_SLOTS).map((slot) => docs[slot.kind]).filter((d): d is LoadedDoc => Boolean(d)),
   );
   const ready = offer !== null && sector !== '' && (sector !== 'public' || children !== '') && accepted && docLoading === null;
   /** paiement réel ouvert : le code d'accès n'existe plus. */
@@ -200,7 +229,7 @@ export function ImportPage() {
       const tailored = await tailorDocuments(attached, file);
       leftQueue.current = false;
       const outcome = await waitInLine(
-        () => requestAnalysis(code.trim(), redaction.file, convention || null, tailored, declared, paymentId),
+        () => requestAnalysis(code.trim(), redaction.file, sector === 'public' ? null : convention || null, tailored, declared, paymentId),
         { onWait: setQueued, cancelled: () => leftQueue.current },
       );
       setQueued(null);
@@ -448,6 +477,7 @@ export function ImportPage() {
           </label>
           )}
 
+          {sector !== 'public' && (
           <label className="block text-sm font-medium">
             Convention collective{' '}
             <span className="font-normal text-muted">(optionnel)</span>
@@ -472,6 +502,7 @@ export function ImportPage() {
               bulletin lui-même.
             </span>
           </label>
+          )}
 
           <details className="rounded-xl border border-[rgb(var(--border))] p-3">
             <summary className="cursor-pointer text-sm font-medium">
@@ -505,12 +536,14 @@ export function ImportPage() {
 
           {offer === 'complet' && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">Convention, accord et autre document</p>
+              <p className="text-sm font-medium">
+                {sector === 'public' ? 'Les textes de votre employeur' : 'Convention, accord et autre document'}
+              </p>
               <p className="text-xs text-muted">
                 PayLumo compare aussi votre bulletin à ces documents. Ils sont lus dans ce navigateur :
                 seul leur texte est envoyé.
               </p>
-              {DOC_SLOTS.map(({ kind, label, hint }) => (
+              {(sector === 'public' ? PUBLIC_DOC_SLOTS : DOC_SLOTS).map(({ kind, label, hint }) => (
                 <DocumentSlot
                   key={kind}
                   label={label}
@@ -525,8 +558,8 @@ export function ImportPage() {
               ))}
               {attached.length === 0 && (
                 <p className="rounded-xl surface-2 p-3 text-xs text-muted">
-                  Sans document, le résultat sera le même qu’avec l’Essentiel. Ajoutez votre
-                  convention collective, ou{' '}
+                  Sans document, le résultat sera le même qu’avec l’Essentiel. Ajoutez{' '}
+                  {sector === 'public' ? 'la délibération sur les primes' : 'votre convention collective'}, ou{' '}
                   <button
                     type="button"
                     onClick={() => setOffer('essentiel')}
@@ -542,8 +575,11 @@ export function ImportPage() {
 
           {offer === 'essentiel' && (
             <p className="text-xs text-muted">
-              La comparaison avec votre convention collective et votre accord d’entreprise fait partie
-              de l’offre Complet.{' '}
+              La comparaison avec{' '}
+              {sector === 'public'
+                ? 'les délibérations de votre employeur (primes)'
+                : 'votre convention collective et votre accord d’entreprise'}{' '}
+              fait partie de l’offre Complet.{' '}
               <button
                 type="button"
                 onClick={() => setOffer('complet')}

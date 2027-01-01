@@ -1,9 +1,9 @@
 import { FileText } from 'lucide-react';
 import { Badge, Card, SectionTitle } from '@/components/ui';
-import type { DocumentReviewResult } from '@shared/analysis/documentReview';
+import { docLabel, type DocumentReviewResult } from '@shared/analysis/documentReview';
 import type { DocObservation } from '@shared/extraction';
 
-const SOURCE_LABEL = { convention: 'Convention collective', accord: 'Accord d’entreprise', autre: 'Autre document' } as const;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const VERDICT: Record<DocObservation['verdict'], { label: string; tone: 'warn' | 'info' | 'ok' }> = {
   ecart: { label: 'Écart', tone: 'warn' },
@@ -11,7 +11,7 @@ const VERDICT: Record<DocObservation['verdict'], { label: string; tone: 'warn' |
   conforme: { label: 'Conforme', tone: 'ok' },
 };
 
-function Observation({ o }: { o: DocObservation }) {
+function Observation({ o, isPublic }: { o: DocObservation; isPublic?: boolean }) {
   const v = VERDICT[o.verdict];
   return (
     <li className="space-y-2 rounded-xl border border-[rgb(var(--border))] p-3 text-sm">
@@ -37,7 +37,7 @@ function Observation({ o }: { o: DocObservation }) {
       <blockquote className="border-l-2 border-[rgb(var(--border))] pl-3 text-xs text-muted">
         « {o.quote} »
         <footer className="mt-1 not-italic">
-          — {SOURCE_LABEL[o.source]}
+          — {capital(docLabel(o.source, isPublic))}
           {o.reference ? `, ${o.reference}` : ''}
         </footer>
       </blockquote>
@@ -73,7 +73,7 @@ export function DocumentReviewCard({ review }: { review: DocumentReviewResult })
         <span>
           Comparaison du bulletin avec {review.documents.length > 1 ? 'les documents' : 'le document'}{' '}
           que vous avez joint{review.documents.length > 1 ? 's' : ''} (
-          {review.documents.map((d) => SOURCE_LABEL[d.kind].toLowerCase()).join(', ')}).{' '}
+          {review.documents.map((d) => docLabel(d.kind, review.publicSector)).join(', ')}).{' '}
           <strong className="text-[rgb(var(--text))]">Interprétation par IA, à confirmer</strong> :
           chaque point cite le texte, mais l’IA peut se tromper. Demandez confirmation à votre
           gestionnaire de paie avant toute démarche.
@@ -82,14 +82,14 @@ export function DocumentReviewCard({ review }: { review: DocumentReviewResult })
 
       {review.status === 'ok' && unused.length > 0 && (
         <p className="mb-3 text-xs text-muted">
-          Aucun constat tiré de : {unused.map((d) => SOURCE_LABEL[d.kind].toLowerCase()).join(', ')}.
+          Aucun constat tiré de : {unused.map((d) => docLabel(d.kind, review.publicSector)).join(', ')}.
           Rien d’applicable à ce bulletin n’y a été repéré.
         </p>
       )}
 
       {truncated.length > 0 && (
         <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          {truncated.map((d) => SOURCE_LABEL[d.kind]).join(' et ')} :
+          {truncated.map((d) => capital(docLabel(d.kind, review.publicSector))).join(' et ')} :
           document long, seuls les passages repérés comme liés à la paie ont été comparés. D’autres
           dispositions peuvent s’appliquer : une absence de constat ne garantit pas la conformité.
         </p>
@@ -109,7 +109,7 @@ export function DocumentReviewCard({ review }: { review: DocumentReviewResult })
       ) : (
         <ul className="space-y-3">
           {review.observations.map((o, i) => (
-            <Observation key={`${o.source}-${i}`} o={o} />
+            <Observation key={`${o.source}-${i}`} o={o} isPublic={review.publicSector} />
           ))}
         </ul>
       )}

@@ -69,15 +69,16 @@ async function readLocal(pdfBytes: Uint8Array): Promise<Payslip> {
 async function runReview(
   pdfBase64: string,
   docs: ReviewDocument[],
+  publicSector: boolean,
 ): Promise<DocumentReviewResult> {
   const documents = docs.map(({ kind, fileName, truncated }) => ({ kind, fileName, truncated }));
   try {
-    const raw = await reviewWithDocuments(pdfBase64, docs);
+    const raw = await reviewWithDocuments(pdfBase64, docs, publicSector);
     const { observations, discarded } = sanitizeReview(raw, docs);
-    return { status: 'ok', documents, observations, discarded };
+    return { status: 'ok', documents, observations, discarded, publicSector };
   } catch (err) {
     console.error('[review] indisponible:', err instanceof Error ? err.message : err);
-    return { status: 'unavailable', documents, observations: [], discarded: 0 };
+    return { status: 'unavailable', documents, observations: [], discarded: 0, publicSector };
   }
 }
 
@@ -97,9 +98,13 @@ export async function runAnalysis(
 ): Promise<StoredAnalysis> {
   // La relecture part en parallèle de la lecture du bulletin : le délai total
   // reste celui de la plus lente, pas la somme.
-  const review = documents.length > 0 ? runReview(pdfBase64, documents) : null;
+  const review = documents.length > 0 ? runReview(pdfBase64, documents, declared?.sector === 'public') : null;
   const stored = await readAndAnalyze(pdfBase64, fileName, conventionLabel, declared);
   if (review) stored.documentReview = await review;
+  if (stored.documentReview?.status === 'ok') {
+    const partial = stored.result.findings.find((f) => f.id === 'statut:fonction-publique');
+    if (partial) partial.detail += ' Vos documents ont aussi été comparés au bulletin (voir « Avec vos documents »), à confirmer.';
+  }
   return stored;
 }
 

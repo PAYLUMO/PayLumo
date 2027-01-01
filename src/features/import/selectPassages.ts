@@ -35,6 +35,9 @@ const TERMS: [RegExp, number][] = [
   [/prevoyance|complementaire sante|mutuelle|retraite supplementaire/g, 3],
   [/classification|coefficient|position [a-d]\b|appointements|periode d.essai/g, 2],
   [/cadres?\b|etam|ouvriers?/g, 1],
+  // fonction publique
+  [/rifseep|ifse\b|complement indemnitaire|regime indemnitaire|sujetion|groupe de fonctions/g, 5],
+  [/deliberation|echelon|cadre d.emplois|agents? titulaires?|agents? contractuels?/g, 2],
 ];
 
 /** mots du bulletin trop courants pour orienter la recherche. */

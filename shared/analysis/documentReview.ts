@@ -12,6 +12,10 @@ import type { DocObservation, DocSource } from '../extraction.js';
 
 /** Plafond de texte lu par document (≈ 70 000 jetons) : coût et délai maîtrisés. */
 export const MAX_DOC_CHARS = 250_000;
+
+/** Place laissée à chaque document : au-delà de trois, ils se partagent le même total (coût et taille d'envoi). */
+export const docBudget = (count: number): number =>
+  Math.min(MAX_DOC_CHARS, Math.floor((3 * MAX_DOC_CHARS) / Math.max(1, count)));
 /** Nombre maximal de constats conservés. */
 export const MAX_OBSERVATIONS = 12;
 /** Nombre maximal de constats « conforme » (les écarts passent toujours avant). */
@@ -33,7 +37,18 @@ export interface ReviewDocument {
   truncated: boolean;
 }
 
+const DOC_LABELS = {
+  prive: { convention: 'convention collective', accord: 'accord d’entreprise', autre: 'autre document', delib2: 'autre document', delib3: 'autre document' },
+  public: { convention: 'délibération (primes)', accord: 'accord ou règlement interne', autre: 'autre document', delib2: '2e délibération', delib3: '3e délibération' },
+} as const;
+
+/** Nom d'un document joint, selon que le client est agent public ou salarié du privé. */
+export const docLabel = (kind: keyof (typeof DOC_LABELS)['prive'], isPublic?: boolean): string =>
+  DOC_LABELS[isPublic ? 'public' : 'prive'][kind];
+
 export interface DocumentReviewResult {
+  /** documents d'un agent public (délibérations, règlement). */
+  publicSector?: boolean;
   /** `unavailable` : la relecture n'a pas abouti (délai, panne) — l'analyse de base reste valable. */
   status: 'ok' | 'unavailable';
   documents: { kind: DocSource; fileName: string; truncated: boolean }[];

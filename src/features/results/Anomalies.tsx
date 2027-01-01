@@ -11,6 +11,7 @@ export function Anomalies({ result }: { result: AnalysisResult }) {
   );
   const { periodCovered, referenceYear, conventionLabel, conventionSource } = result.summary;
   const isBTP = isBatimentTP(conventionLabel);
+  const isPublic = result.findings.some((f) => f.id === 'statut:fonction-publique');
   const passed = result.passed ?? [];
 
   const hint = [
@@ -46,7 +47,7 @@ export function Anomalies({ result }: { result: AnalysisResult }) {
                 <strong className="text-[rgb(var(--text))]">{conventionLabel}</strong> —{' '}
               </>
             ) : (
-              'votre convention collective ou un accord d’entreprise '
+              isPublic ? 'une délibération de votre employeur ' : 'votre convention collective ou un accord d’entreprise '
             )}
             peut prévoir d’autres règles, parfaitement valables
             {isBTP ? (
@@ -56,7 +57,7 @@ export function Anomalies({ result }: { result: AnalysisResult }) {
                 écart d’assiette)
               </>
             ) : (
-              ' (par exemple l’abattement pour frais professionnels dans le BTP)'
+              !isPublic && ' (par exemple l’abattement pour frais professionnels dans le BTP)'
             )}
             . Ces points sont là pour être <em>expliqués</em> — pour les confirmer, voyez avec votre{' '}
             <strong>gestionnaire de paie</strong> ou un <strong>expert-comptable</strong>.

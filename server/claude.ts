@@ -98,7 +98,7 @@ export async function extractWithClaude(pdfBase64: string): Promise<RawExtractio
   return msg.parsed_output;
 }
 
-const REVIEW_SYSTEM = `Tu es un relecteur de paie français, rigoureux et prudent. On te donne le bulletin de paie d'un salarié (PDF) et, en plus, un à trois textes de référence fournis par l'utilisateur : sa convention collective, son accord d'entreprise et/ou un autre document (par exemple un barème de salaires), chacun placé entre des balises <texte_source type="…">. Ta tâche : repérer, sur CE bulletin, les points où ces textes s'appliquent, et dire s'ils sont respectés.
+const REVIEW_SYSTEM = `Tu es un relecteur de paie français, rigoureux et prudent. On te donne le bulletin de paie d'un salarié (PDF) et, en plus, un ou plusieurs textes de référence fournis par l'utilisateur : sa convention collective, son accord d'entreprise et/ou un autre document (par exemple un barème de salaires), chacun placé entre des balises <texte_source type="…">. Ta tâche : repérer, sur CE bulletin, les points où ces textes s'appliquent, et dire s'ils sont respectés.
 
 CONFIDENTIALITÉ — ne fais JAMAIS figurer dans ta réponse le nom, le prénom ou l'adresse du salarié, son numéro de sécurité sociale, son matricule, ni le SIRET de l'employeur.
 
@@ -118,7 +118,7 @@ Règles :
 Une indemnité (panier, repas, trajet, lavage…) est souvent versée en deux lignes, une part soumise et une part non soumise : c’est normal, compare leur TOTAL au texte et dis-le dans explanation.
 11. « autre document » : sers-t'en seulement s'il fixe des règles ou des montants applicables à la paie de CE bulletin (barème de salaires, avenant, note sur une prime…). S'il est sans rapport (publicité, courrier, document d'une autre branche ou d'un autre métier…), ignore-le entièrement : aucun constat, aucune mention. Un barème plus récent de la même branche l'emporte sur les anciens montants de la convention.`;
 
-const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise", autre: 'autre document' } as const;
+const DOC_LABEL = { convention: 'convention collective', accord: "accord d'entreprise", autre: 'autre document', delib2: 'délibération complémentaire', delib3: 'délibération complémentaire' } as const;
 
 const REVIEW_INSTRUCTION =
   'Relis le bulletin de paie ci-joint à la lumière de ces textes et rends tes constats dans le format demandé.';
@@ -133,8 +133,15 @@ function buildSourceBlocks(docs: ReviewDocument[]): string {
   return blocks.join('\n\n');
 }
 
+const PUBLIC_NOTE =
+  'Le salarié est un AGENT PUBLIC : il n’a pas de convention collective. Les textes sont des délibérations, règlements ou barèmes de son employeur public. ' +
+  'Le type « convention » désigne la délibération sur le régime indemnitaire, « accord » un accord ou règlement interne, « delib2 » et « delib3 » d’autres délibérations ou barèmes. ' +
+  'Vérifie en priorité les primes et indemnités (IFSE, CIA, sujétions, travail du dimanche, de nuit ou férié, astreintes) d’après le grade et le poste lus sur le bulletin. ' +
+  'Ne contrôle ni le traitement indiciaire, ni le supplément familial, ni l’indemnité de résidence, vérifiés par ailleurs. ' +
+  'Si un montant dépend du groupe de fonctions ou d’une décision individuelle absente du bulletin, réponds « a_verifier ».';
+
 /** Contenu du message de relecture : le bulletin, puis les textes. */
-function reviewContent(bulletinPdfBase64: string, docs: ReviewDocument[]): Anthropic.ContentBlockParam[] {
+function reviewContent(bulletinPdfBase64: string, docs: ReviewDocument[], publicSector: boolean): Anthropic.ContentBlockParam[] {
   return [
     {
       type: 'document',
@@ -142,7 +149,7 @@ function reviewContent(bulletinPdfBase64: string, docs: ReviewDocument[]): Anthr
     },
     { type: 'text', text: `${buildSourceBlocks(docs)}
 
-${REVIEW_INSTRUCTION}` },
+${publicSector ? `${PUBLIC_NOTE}\n\n` : ''}${REVIEW_INSTRUCTION}` },
   ];
 }
 
@@ -165,6 +172,7 @@ const REVIEW_TIMEOUT_MS = 270_000;
 export async function reviewWithDocuments(
   bulletinPdfBase64: string,
   docs: ReviewDocument[],
+  publicSector = false,
 ): Promise<DocObservation[]> {
   const msg = await anthropic().messages.parse(
     {
@@ -176,7 +184,7 @@ export async function reviewWithDocuments(
         format: zodOutputFormat(DocumentReviewRaw),
       },
       system: REVIEW_SYSTEM,
-      messages: [{ role: 'user', content: reviewContent(bulletinPdfBase64, docs) }],
+      messages: [{ role: 'user', content: reviewContent(bulletinPdfBase64, docs, publicSector) }],
     },
     { timeout: REVIEW_TIMEOUT_MS, maxRetries: 0 },
   );

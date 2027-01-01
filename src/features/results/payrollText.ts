@@ -1,3 +1,4 @@
+import { docLabel } from '@shared/analysis/documentReview';
 /**
  * Message prêt à envoyer au service paie, construit sans IA à partir des points
  * relevés. Ton volontairement neutre : on demande une explication, on n'accuse
@@ -7,12 +8,6 @@
 
 import { MONTH_NAMES } from '@shared/lib/dates';
 import type { StoredAnalysis } from '@shared/analysis/types';
-
-const SOURCE = {
-  convention: 'convention collective',
-  accord: 'accord d’entreprise',
-  autre: 'document joint',
-} as const;
 
 export function payrollMessage(analysis: StoredAnalysis): string | null {
   const { payslip, result, documentReview } = analysis;
@@ -29,7 +24,7 @@ export function payrollMessage(analysis: StoredAnalysis): string | null {
 
   for (const o of documentReview?.observations ?? []) {
     if (o.verdict === 'conforme') continue;
-    const where = [SOURCE[o.source], o.reference].filter(Boolean).join(', ');
+    const where = [docLabel(o.source, documentReview?.publicSector), o.reference].filter(Boolean).join(', ');
     const line = o.bulletinLine ? ` ; ligne « ${o.bulletinLine} »` : '';
     points.push(`${o.topic}${line}. Texte concerné (${where}) : « ${o.quote} »`);
   }

@@ -124,7 +124,7 @@ export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): Ana
       detail:
         payslip.contributions.some((c) => /\bcnracl\b/i.test(c.label))
           ? 'Sur ce bulletin, PayLumo vérifie la CSG et la CRDS, la retraite CNRACL et RAFP, le traitement d’après l’indice, l’indemnité de résidence et le supplément familial (2026, temps plein), le brut et le passage au net. ' +
-            'Il ne vérifie pas vos primes et autres indemnités, fixées par votre employeur, ni ses autres contributions.'
+            'Le barème national ne couvre pas vos primes et autres indemnités, fixées par votre employeur, ni ses autres contributions.'
           : 'PayLumo est conçu pour les salariés du privé. Sur ce bulletin, il vérifie la CSG et la CRDS, le brut et le passage au net. ' +
             'Il ne vérifie pas les cotisations propres à votre statut (retraite, contributions de l’employeur), ni le traitement et les primes.',
     });

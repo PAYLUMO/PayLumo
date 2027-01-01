@@ -6,7 +6,7 @@
  */
 
 import type { DocSource } from '@shared/extraction';
-import { MAX_DOC_CHARS, type ReviewDocument } from '@shared/analysis/documentReview';
+import { docBudget, MAX_DOC_CHARS, type ReviewDocument } from '@shared/analysis/documentReview';
 import { findAddress } from './address';
 import { findIban } from './iban';
 import { findNir } from './nir';
@@ -49,7 +49,7 @@ export async function loadDocument(kind: DocSource, file: File): Promise<LoadRes
   }
 
   // « autre document » : on ne sait pas ce qu'il contient, on masque n° SS, adresses et IBAN
-  const lines = pdf.lines.map((l) => ({ page: l.page, text: kind === 'autre' ? maskPersonal(l.text) : l.text }));
+  const lines = pdf.lines.map((l) => ({ page: l.page, text: kind !== 'convention' && kind !== 'accord' ? maskPersonal(l.text) : l.text }));
   const { text, excerpts } = selectPassages(lines, MAX_DOC_CHARS);
   return {
     ok: true,
@@ -75,14 +75,16 @@ export function maskPersonal(text: string): string {
  * des lignes du bulletin (lu ici, dans le navigateur ; rien n'est envoyé en plus).
  */
 export async function tailorDocuments(docs: LoadedDoc[], bulletin: File): Promise<LoadedDoc[]> {
-  if (!docs.some((d) => d.truncated)) return docs;
+  const max = docBudget(docs.length);
+  const tooLong = (d: LoadedDoc) => d.truncated || d.text.length > max;
+  if (!docs.some(tooLong)) return docs;
   let terms: string[] = [];
   try {
     const { readPdfText } = await import('@/features/parsing/pdf');
     const read = await readPdfText(await bulletin.arrayBuffer());
     terms = bulletinTerms(read.lines.map((l) => l.text));
   } catch {
-    return docs; // la sélection générale reste valable
+    terms = []; // la sélection générale reste valable
   }
-  return docs.map((d) => (d.truncated ? { ...d, text: selectPassages(d.lines, MAX_DOC_CHARS, terms).text } : d));
+  return docs.map((d) => (tooLong(d) ? { ...d, truncated: true, text: selectPassages(d.lines, max, terms).text } : d));
 }

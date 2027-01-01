@@ -1,3 +1,4 @@
+import { docBudget, docLabel, MAX_DOC_CHARS } from '../../shared/analysis/documentReview';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -118,5 +119,21 @@ describe('enfants à charge indiqués par le client', () => {
     expect(parseDeclared(null, null, 'prive', '2').children).toBeUndefined();
     expect(parseDeclared(null, null, 'public', 'abc').children).toBeUndefined();
     expect(parseDeclared(null, null, 'public', '0').children).toBe(0);
+  });
+});
+
+describe('agent public : pas de convention collective', () => {
+  it('un choix resté en mémoire est ignoré', () => {
+    const { summary } = analyzePayslip(publicPayslip(), { conventionLabel: 'Syntec' });
+    expect(summary.conventionLabel).toBeNull();
+  });
+});
+
+describe('documents : la place se partage au-delà de trois', () => {
+  it('jamais plus que le total de trois documents', () => {
+    expect(docBudget(1)).toBe(MAX_DOC_CHARS);
+    expect(docBudget(3)).toBe(MAX_DOC_CHARS);
+    expect(docBudget(5) * 5).toBeLessThanOrEqual(3 * MAX_DOC_CHARS);
+    expect(docLabel('delib2', true)).toBe('2e délibération');
   });
 });

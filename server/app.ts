@@ -4,7 +4,7 @@
  * App Hono partagée par le dev local (`server/dev.ts`) et Vercel (`api/*.ts`).
  *   POST /api/analyze   { code | payment, pdf, fileName, convention?, documents? } → StoredAnalysis
  *   GET  /api/payment-config · POST /api/payment-session · POST /api/payment-cancel
- *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 3 textes
+ *   `pdf` (le bulletin) est obligatoire ; `documents` : jusqu'à 5 textes
  *   (convention collective, accord d'entreprise, autre) déjà extraits côté navigateur.
  *
  * L'analyse est débloquée par un paiement réservé puis débité après succès (voir
@@ -18,7 +18,7 @@ import { cors } from 'hono/cors';
 import { keyStatus, modelName } from './claude.js';
 import { runAnalysis, BusyError, TransientError, UnreadableError } from './analyze.js';
 import { findConventionByLabel } from '../shared/data/conventions.js';
-import { MAX_DOC_CHARS, type ReviewDocument } from '../shared/analysis/documentReview.js';
+import { docBudget, type ReviewDocument } from '../shared/analysis/documentReview.js';
 import type { DocSource } from '../shared/extraction.js';
 import { parseDeclared } from '../shared/parsing/declared.js';
 import { PRICE_CENTS, isOfferId } from '../shared/prices.js';
@@ -67,7 +67,7 @@ function decodePdf(raw: unknown): { bytes: Buffer } | { error: string; status: 4
   return { bytes };
 }
 
-const DOC_KINDS = new Set<string>(['convention', 'accord', 'autre']);
+const DOC_KINDS = new Set<string>(['convention', 'accord', 'autre', 'delib2', 'delib3']);
 const MIN_DOC_CHARS = 200;
 
 /** Documents complémentaires : au plus un par type, texte déjà extrait côté navigateur. */
@@ -88,8 +88,8 @@ function parseDocuments(raw: unknown): ReviewDocument[] | { error: 'bad_document
     docs.push({
       kind: d.kind as DocSource,
       fileName: typeof d.fileName === 'string' ? d.fileName.slice(0, 120) : 'document.pdf',
-      text: d.text.slice(0, MAX_DOC_CHARS),
-      truncated: d.truncated === true || d.text.length > MAX_DOC_CHARS,
+      text: d.text.slice(0, docBudget(raw.length)),
+      truncated: d.truncated === true || d.text.length > docBudget(raw.length),
     });
   }
   return docs;
