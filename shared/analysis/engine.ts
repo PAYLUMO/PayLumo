@@ -1,5 +1,5 @@
 import type { Payslip } from '../parsing/model.js';
-import { buildContext } from './context.js';
+import { buildContext, hasPublicLines } from './context.js';
 import { coveredYears, type Referentiel } from '../data/referentiel.js';
 import { CHECKS, collectPassed } from './checks/index.js';
 import {
@@ -122,8 +122,30 @@ export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): Ana
       scope: 'GENERAL',
       title: 'Bulletin de la fonction publique — contrôle partiel',
       detail:
-        'PayLumo est conçu pour les salariés du privé. Sur ce bulletin, il vérifie la CSG et la CRDS, le brut et le passage au net. ' +
-        'Il ne vérifie pas les cotisations propres à votre statut (retraite, contributions de l’employeur), ni le traitement et les primes.',
+        payslip.contributions.some((c) => /\bcnracl\b/i.test(c.label))
+          ? 'Sur ce bulletin, PayLumo vérifie la CSG et la CRDS, la retraite CNRACL et RAFP, le traitement d’après l’indice, l’indemnité de résidence et le supplément familial (2026, temps plein), le brut et le passage au net. ' +
+            'Il ne vérifie pas vos primes et autres indemnités, fixées par votre employeur, ni ses autres contributions.'
+          : 'PayLumo est conçu pour les salariés du privé. Sur ce bulletin, il vérifie la CSG et la CRDS, le brut et le passage au net. ' +
+            'Il ne vérifie pas les cotisations propres à votre statut (retraite, contributions de l’employeur), ni le traitement et les primes.',
+    });
+  }
+
+  const sector = payslip.declared?.sector;
+  if ((sector === 'prive' && hasPublicLines(payslip)) || (sector === 'public' && !ctx.publicSector)) {
+    const choisi = sector === 'prive' ? 'salarié du privé' : 'agent de la fonction publique';
+    const lu =
+      sector === 'prive'
+        ? 'celles d’un agent public (CNRACL, RAFP, Ircantec ou pension civile)'
+        : 'celles d’un salarié du privé (retraite complémentaire Agirc-Arrco, assurance chômage…)';
+    findings.push({
+      id: 'declaration:secteur',
+      code: 'DECLARATION_DIFFERENTE',
+      severity: 'avertissement',
+      scope: 'GENERAL',
+      title: 'Votre statut et le bulletin diffèrent',
+      detail:
+        `Attention : vous avez choisi « ${choisi} », mais les cotisations du bulletin sont ${lu}. ` +
+        'PayLumo a contrôlé le bulletin d’après ses cotisations. Vérifiez votre choix.',
     });
   }
 

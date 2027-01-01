@@ -199,6 +199,8 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
       tempsPartiel:
         raw.employee.partTime ?? (contractHours != null ? contractHours < 151 : undefined),
       forfaitJours: raw.employee.forfaitJours ?? undefined,
+      indiceMajore: raw.employee.indiceMajore ?? undefined,
+      enfantsSft: raw.employee.enfantsSft ?? undefined,
     },
     period: raw.period
       ? valued({ month: raw.period.month, year: raw.period.year }, C)

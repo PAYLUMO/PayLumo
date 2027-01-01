@@ -18,6 +18,10 @@ export interface BuildContextOptions {
 }
 
 const PUBLIC_SECTOR = /\b(cnracl|ircantec|rafp)\b|pension civile/i;
+const PRIVATE_ONLY = /^(RETRAITE_COMPLEMENTAIRE_T[12]|CEG_T[12]|ASSURANCE_CHOMAGE|APEC)$/;
+
+export const hasPublicLines = (p: Payslip) => p.contributions.some((c) => PUBLIC_SECTOR.test(c.label));
+const hasPrivateLines = (p: Payslip) => p.contributions.some((c) => PRIVATE_ONLY.test(c.canonical ?? ''));
 
 export interface AnalysisContext {
   payslip: Payslip;
@@ -91,7 +95,10 @@ export function buildContext(
     forcedYear ??
     (resolution.coverage !== 'uncovered' ? Number(periodISO.slice(0, 4)) : coveredYears(table).at(-1)!);
   const gross = payslip.gross.value;
-  const publicSector = payslip.contributions.some((c) => PUBLIC_SECTOR.test(c.label));
+  // Les lignes du bulletin priment sur la réponse du client ; sa réponse « public »
+  // ne compte seule que si aucune cotisation propre au privé n'apparaît.
+  const publicSector =
+    hasPublicLines(payslip) || (payslip.declared?.sector === 'public' && !hasPrivateLines(payslip));
 
   let conventionIdcc: number | null = null;
   let conventionLabel: string | null = null;

@@ -35,6 +35,8 @@ Règles :
 - Les absences et retenues sur le salaire brut (au-dessus du total brut) sont des montants négatifs dans grossItems.
 - netAdjustments : les lignes placées APRÈS le total des cotisations et avant le net à payer avant impôt (titres-restaurant, acompte, saisie, remboursement de frais, mutuelle hors cotisations…), montant signé (retenue négative), part salarié seulement. Elles ne vont JAMAIS dans grossItems ni dans contributions. Tableau vide s'il n'y en a pas.
 - Une cotisation au forfait (souvent la mutuelle) n'a pas de taux : des montants en euros dans les colonnes « Part salariale » et « Part patronale » vont dans employeeAmount et employerAmount, et les taux restent null. Vérifie toujours la colonne de chaque nombre avant de le prendre pour un taux.
+- employee.indiceMajore : le nombre inscrit dans la case « indice majoré » d'un agent public (pas l'indice brut) ; null sinon.
+- employee.enfantsSft : le nombre de la case « enfants à charge SFT » d'un agent public ; null sinon.
 - incomeTaxBase : la base inscrite sur la ligne du prélèvement à la source elle-même ; null si cette ligne n'en affiche pas. Ne reprends jamais le net à payer avant impôt ni le net social à sa place.
 - Prélèvement à la source : s'il y a plusieurs lignes (régularisation d'un mois antérieur, base ou montant à zéro), incomeTaxBase (colonne « Base », souvent différente du net imposable) et incomeTaxRate sont ceux de la ligne du mois en cours (celle qui a une base) et incomeTaxAmount la somme des montants prélevés.
 - Les deux écritures des nombres existent, parfois d'un bulletin à l'autre : « 2.450,00 » et « 2,610.00 » valent 2450 et 2610. Le dernier séparateur suivi de deux chiffres est la virgule décimale.

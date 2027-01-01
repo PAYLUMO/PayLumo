@@ -140,10 +140,14 @@ export interface Payslip {
     tempsPartiel?: boolean;
     /** jours de la convention de forfait annuel en jours (cadre autonome), jamais un montant. */
     forfaitJours?: number;
+    /** indice majoré (agent public). */
+    indiceMajore?: number;
+    /** enfants à charge retenus pour le supplément familial. */
+    enfantsSft?: number;
   };
 
   /** précisions données par le client avant l'analyse (priment sur la lecture). */
-  declared?: { effectifBand?: 'lt11' | '11-49' | 'gte50'; regime?: SocialRegime };
+  declared?: { effectifBand?: 'lt11' | '11-49' | 'gte50'; regime?: SocialRegime; sector?: 'prive' | 'public'; children?: number };
 
   period: Valued<{ month: number; year: number }>;
   payDate?: Valued<string>;

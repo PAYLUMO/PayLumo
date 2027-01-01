@@ -108,7 +108,9 @@ export function ImportPage() {
   // précisions facultatives : vides = « je ne sais pas », l'IA déduit du bulletin
   const [effectif, setEffectif] = useState(() => readPref(EFFECTIF_KEY));
   const [regime, setRegime] = useState(() => readPref(REGIME_KEY));
-  const declared: Declared = parseDeclared(effectif, regime);
+  const [sector, setSector] = useState('');
+  const [children, setChildren] = useState('');
+  const declared: Declared = parseDeclared(effectif, regime, sector, children);
   const [params] = useSearchParams();
   // aucune offre cochée d'avance : seule celle choisie sur l'accueil est reprise
   const [offer, setOffer] = useState<OfferId | null>(() =>
@@ -153,7 +155,7 @@ export function ImportPage() {
     offer,
     DOC_SLOTS.map((slot) => docs[slot.kind]).filter((d): d is LoadedDoc => Boolean(d)),
   );
-  const ready = offer !== null && accepted && docLoading === null;
+  const ready = offer !== null && sector !== '' && (sector !== 'public' || children !== '') && accepted && docLoading === null;
   /** paiement réel ouvert : le code d'accès n'existe plus. */
   const paymentOnly = !pay.codeAccepted;
   const needsCode = pay.codeRequired && code.trim() === '';
@@ -387,6 +389,39 @@ export function ImportPage() {
             </p>
           )}
 
+          <label className="block text-sm font-medium">
+            Votre statut
+            <select value={sector} onChange={(e) => setSector(e.target.value)} className={selectCx}>
+              <option value="">— Choisissez —</option>
+              <option value="prive">Salarié du privé</option>
+              <option value="public">Agent de la fonction publique</option>
+            </select>
+            <span className="mt-1 block text-xs font-normal text-muted">
+              {sector === 'public'
+                ? 'Vous travaillez pour l’État, une mairie, un département, une région ou un hôpital public, comme titulaire ou contractuel. Le contrôle est partiel.'
+                : sector === 'prive'
+                  ? 'Vous travaillez pour une entreprise, une association ou un particulier, avec un contrat de droit privé.'
+                  : 'Privé : entreprise, association, particulier. Public : État, mairie, département, région, hôpital public.'}
+            </span>
+          </label>
+
+          {sector === 'public' && (
+            <label className="block text-sm font-medium">
+              Enfants à charge
+              <select value={children} onChange={(e) => setChildren(e.target.value)} className={selectCx}>
+                <option value="">— Choisissez —</option>
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n === 0 ? 'Aucun' : n}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs font-normal text-muted">
+                Ceux pris en compte pour votre supplément familial (en principe jusqu’à 20 ans).
+              </span>
+            </label>
+          )}
+
           {!paymentOnly && (
           <label className="block text-sm font-medium">
             Code d’accès
@@ -558,7 +593,7 @@ export function ImportPage() {
             </Button>
           </div>
           {paymentOnly && !paidFor && !ready && (
-            <p className="text-xs text-muted">Choisissez une offre et cochez la case pour payer.</p>
+            <p className="text-xs text-muted">Choisissez une offre, votre statut (et vos enfants à charge pour le public), puis cochez la case pour payer.</p>
           )}
           {offer && !pay.enabled && (
             <p className="text-xs text-muted">

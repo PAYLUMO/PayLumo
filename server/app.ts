@@ -151,6 +151,8 @@ app.post('/api/analyze', async (c) => {
     documents?: unknown;
     effectif?: unknown;
     regime?: unknown;
+    secteur?: unknown;
+    enfants?: unknown;
     payment?: unknown;
   };
   try {
@@ -194,7 +196,7 @@ app.post('/api/analyze', async (c) => {
   }
 
   try {
-    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents, parseDeclared(body.effectif, body.regime));
+    const analysis = await runAnalysis(bytes.toString('base64'), fileName, conventionLabel, documents, parseDeclared(body.effectif, body.regime, body.secteur, body.enfants));
     if (!held) return c.json(analysis);
     if (analysis.reader !== 'ai') {
       // lecture de secours, moins fiable : on ne fait pas payer

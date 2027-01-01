@@ -19,6 +19,8 @@
     "regime": "general",
     "partTime": false,
     "contractHours": 151.67,
+    "indiceMajore": null,
+    "enfantsSft": null,
     "forfaitJours": null
   },
   "grossItems": [

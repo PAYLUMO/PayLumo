@@ -94,6 +94,10 @@ export const RawExtraction = z.object({
     contractHours: num,
     /** nombre de jours de la convention de forfait annuel en jours (ex. 216, 218), si le bulletin le mentionne. */
     forfaitJours: num,
+    /** indice majoré d'un agent public. */
+    indiceMajore: num,
+    /** nombre d'enfants à charge pour le supplément familial (agent public). */
+    enfantsSft: num,
   }),
 
   grossItems: z.array(RawGrossItem),

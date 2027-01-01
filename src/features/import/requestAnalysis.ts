@@ -62,6 +62,8 @@ export async function requestAnalysis(
     convention: conventionLabel || null,
     effectif: declared.effectifBand ?? null,
     regime: declared.regime ?? null,
+    secteur: declared.sector ?? null,
+    enfants: declared.children ?? null,
     documents: documents.map(({ kind, fileName, text, truncated }) => ({ kind, fileName, text, truncated })),
   });
   if (body.length > MAX_BODY_CHARS) return tooLarge(documents.length > 0);
