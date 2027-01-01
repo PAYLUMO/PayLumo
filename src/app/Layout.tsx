@@ -1,11 +1,10 @@
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
-import { Calculator, History, Home, Moon, Scale, Sun } from 'lucide-react';
+import { Calculator, History, Moon, Scale, Sun } from 'lucide-react';
 import { BrandLockup } from '@/components/Brand';
 import { useTheme } from '@/app/theme';
 import { cx } from '@/components/ui';
 
 const NAV = [
-  { to: '/', label: 'Accueil', icon: Home, end: true },
   { to: '/calculateur', label: 'Calculateur', icon: Calculator, end: false },
   { to: '/comparateur', label: 'Comparateur', icon: Scale, end: false },
   { to: '/historique', label: 'Historique', icon: History, end: false },

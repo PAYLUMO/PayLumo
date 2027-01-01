@@ -45,7 +45,9 @@ export function payslipFromRaw(raw: RawExtraction): Payslip {
   // Lignes d'après cotisations rangées à tort dans le brut (reprise d'avantage,
   // participation, non soumis…) : déplacées seulement si le brut retombe alors juste.
   const isAfterGross = (label: string) =>
-    /^rep\b|\b(reprise|participation|acompte)\b|\b(non|n) soumis\b/.test(normLabel(label));
+    /^rep\b|\b(reprise|participation|acompte)\b|\b(non|n) soumis\b|\b(rembours\w*|rembt|rmbt|rmbrst|rbt)\b/.test(
+      normLabel(label),
+    );
   const sumOf = (items: typeof realGrossItems) => items.reduce((s, g) => s + g.amount, 0);
   const soumis = (items: typeof realGrossItems) => items.filter((g) => !isNonSoumisLabel(g.label));
   const kept = realGrossItems.filter((g) => !isAfterGross(g.label));

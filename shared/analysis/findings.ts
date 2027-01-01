@@ -21,6 +21,8 @@ export type FindingCode =
   | 'PERIODE_NON_COUVERTE'
   /** ce que le client a indiqué diffère de ce que montre le bulletin. */
   | 'DECLARATION_DIFFERENTE'
+  /** bulletin d'agent public : contrôle limité, annoncé comme tel. */
+  | 'FONCTION_PUBLIQUE'
   | 'LECTURE_INCOMPLETE';
 
 export type FindingScope = ContribCategory | 'BRUT' | 'NET' | 'GENERAL';

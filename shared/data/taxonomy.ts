@@ -325,7 +325,7 @@ export const TAXONOMY: TaxonomyEntry[] = [
     category: 'CSG_CRDS',
     label: 'CRDS',
     section: 'CSG_CRDS',
-    patterns: [/\bcrds\b/, /remboursement de la dette sociale/],
+    patterns: [/\bcrds\b/, /\brds\b/, /remboursement de la dette sociale/],
   },
 ];
 

@@ -114,6 +114,19 @@ export function analyzePayslip(payslip: Payslip, opts: AnalyzeOptions = {}): Ana
     });
   }
 
+  if (ctx.publicSector) {
+    findings.push({
+      id: 'statut:fonction-publique',
+      code: 'FONCTION_PUBLIQUE',
+      severity: 'info',
+      scope: 'GENERAL',
+      title: 'Bulletin de la fonction publique — contrôle partiel',
+      detail:
+        'PayLumo est conçu pour les salariés du privé. Sur ce bulletin, il vérifie la CSG et la CRDS, le brut et le passage au net. ' +
+        'Il ne vérifie pas les cotisations propres à votre statut (retraite, contributions de l’employeur), ni le traitement et les primes.',
+    });
+  }
+
   for (const check of CHECKS) {
     try {
       findings.push(...check(ctx));

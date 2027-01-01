@@ -378,6 +378,8 @@ export function checkMissing(ctx: AnalysisContext): Finding[] {
 
 /** Lignes non identifiées (informatif). */
 export function checkUnknownLines(ctx: AnalysisContext): Finding[] {
+  // lignes propres à la fonction publique : annoncées une seule fois, pas une par une
+  if (ctx.publicSector) return [];
   const findings: Finding[] = [];
   for (const line of ctx.payslip.contributions) {
     if (line.canonical) continue;
@@ -446,7 +448,7 @@ export function passedRateChecks(ctx: AnalysisContext, findings: Finding[]): Pas
       id: 'ok:taux',
       title:
         offRates.size === 0 && skipped === 0
-          ? `Taux de cotisations conformes au barème ${ctx.referenceYear}`
+          ? `Taux ${ctx.publicSector ? 'de CSG et CRDS' : 'de cotisations'} conformes au barème ${ctx.referenceYear}`
           : `${okRates} ${offRates.size > 0 ? `autre${okRates > 1 ? 's' : ''} ` : ''}taux conforme${okRates > 1 ? 's' : ''} au barème ${ctx.referenceYear}`,
       detail: `${okRates} taux lus sur le bulletin comparés au barème légal, sans écart.`,
     });
@@ -459,7 +461,9 @@ export function passedRateChecks(ctx: AnalysisContext, findings: Finding[]): Pas
       id: 'ok:calcul',
       title:
         offCalcs.size === 0
-          ? 'Chaque montant correspond à base × taux'
+          ? ctx.publicSector
+            ? 'CSG et CRDS : chaque montant correspond à base × taux'
+            : 'Chaque montant correspond à base × taux'
           : `${okCalcs} autre${okCalcs > 1 ? 's' : ''} montant${okCalcs > 1 ? 's' : ''} cohérent${okCalcs > 1 ? 's' : ''} avec base × taux`,
       detail: `${okCalcs} lignes de cotisation recalculées, sans écart.`,
     });
@@ -469,7 +473,7 @@ export function passedRateChecks(ctx: AnalysisContext, findings: Finding[]): Pas
 
 /** Cotisations obligatoires : présentes, si le contrôle a pu s'exécuter. */
 export function passedMissingCheck(ctx: AnalysisContext, findings: Finding[]): PassedCheck[] {
-  if (!ctx.periodCovered) return [];
+  if (!ctx.periodCovered || ctx.publicSector) return [];
   if (ctx.payslip.contributions.length < 5 || ctx.payslip.meta.parseConfidence < 0.6) return [];
   if (findings.some((f) => f.code === 'COTISATION_MANQUANTE')) return [];
   return [

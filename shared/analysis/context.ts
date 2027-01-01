@@ -17,6 +17,8 @@ export interface BuildContextOptions {
   referentiel?: Referentiel;
 }
 
+const PUBLIC_SECTOR = /\b(cnracl|ircantec|rafp)\b|pension civile/i;
+
 export interface AnalysisContext {
   payslip: Payslip;
   /** année du référentiel de taux (= `referenceYear`, conservé pour compat). */
@@ -24,6 +26,11 @@ export interface AnalysisContext {
   referenceYear: number;
   /** année lue sur le bulletin si elle est fiable, sinon null. */
   periodYear: number | null;
+  /**
+   * Agent public (CNRACL, pension civile, RAFP, Ircantec) : les règles du privé ne
+   * s'appliquent pas. Seules la CSG et la CRDS sont comparées au barème.
+   */
+  publicSector: boolean;
   /** true si le référentiel s'applique à la période du bulletin (⇒ on compare les taux). */
   periodCovered: boolean;
   /**
@@ -76,13 +83,15 @@ export function buildContext(
         : ({ coverage: 'uncovered' } as const);
   const periodCovered = resolution.coverage === 'covered';
   // valeurs de repli quand rien ne couvre la période (les contrôles sont coupés)
-  const at = resolution.coverage === 'covered' ? resolution.at : resolveAt(fallbackDate, table);
+  const at =
+    resolution.coverage === 'covered' ? resolution.at : (resolveAt(periodISO, table) ?? resolveAt(fallbackDate, table));
   if (!at) throw new Error('Référentiel vide : aucune table pour la période de référence.');
   // année affichée : celle du bulletin si on la couvre, sinon la dernière connue
   const referenceYear =
     forcedYear ??
     (resolution.coverage !== 'uncovered' ? Number(periodISO.slice(0, 4)) : coveredYears(table).at(-1)!);
   const gross = payslip.gross.value;
+  const publicSector = payslip.contributions.some((c) => PUBLIC_SECTOR.test(c.label));
 
   let conventionIdcc: number | null = null;
   let conventionLabel: string | null = null;
@@ -109,7 +118,8 @@ export function buildContext(
     periodCovered,
     coverage: resolution.coverage,
     changedMidMonth: resolution.coverage === 'mixed' ? resolution.changed : [],
-    rates: at.rates.rates,
+    publicSector,
+    rates: publicSector ? at.rates.rates.filter((r) => r.category === 'CSG_CRDS') : at.rates.rates,
     pasGrid: at.pas,
     pmss: at.plafond.pmss,
     pass: at.plafond.pass,
