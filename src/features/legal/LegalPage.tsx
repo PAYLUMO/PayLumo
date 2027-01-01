@@ -293,6 +293,11 @@ export function Conditions() {
           <strong>{OFFERS.complet.name}</strong>, {formatEuro(OFFERS.complet.price)} : l’analyse d’un
           bulletin et sa comparaison avec les documents que vous joignez.
         </li>
+        <li>
+          <strong>Passage au {OFFERS.complet.name}</strong> après une analyse {OFFERS.essentiel.name},{' '}
+          {formatEuro(OFFERS.complet.price - OFFERS.essentiel.price)} : la comparaison du même bulletin
+          avec les documents que vous joignez. Rien n’est débité si la comparaison n’aboutit pas.
+        </li>
       </ul>
       <p>
         Les prix sont en euros. <Field value={EDITOR.vat} label="franchise en base ou numéro de TVA" />.

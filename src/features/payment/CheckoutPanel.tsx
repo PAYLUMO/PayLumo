@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { Loader2 } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
-import type { OfferId } from '@shared/prices';
+import type { CheckoutItem } from '@shared/prices';
 import { createCheckout } from './paymentApi';
 
 /** Formulaire de carte hébergé par Stripe, affiché dans la page. */
 export function CheckoutPanel({
   offer,
+  from,
   publishableKey,
   onPaid,
   onClose,
 }: {
-  offer: OfferId;
+  offer: CheckoutItem;
+  /** passage au Complet : paiement Essentiel d'origine. */
+  from?: string;
   publishableKey: string;
   onPaid: (sessionId: string) => void;
   onClose: () => void;
@@ -27,7 +30,7 @@ export function CheckoutPanel({
     let destroy = () => {};
     void (async () => {
       try {
-        const [stripe, session] = await Promise.all([loadStripe(publishableKey), createCheckout(offer)]);
+        const [stripe, session] = await Promise.all([loadStripe(publishableKey), createCheckout(offer, from)]);
         if (!stripe || cancelled) return;
         const checkout = await stripe.createEmbeddedCheckoutPage({
           clientSecret: session.clientSecret,
@@ -46,7 +49,7 @@ export function CheckoutPanel({
       cancelled = true;
       destroy();
     };
-  }, [offer, publishableKey]);
+  }, [offer, from, publishableKey]);
 
   return (
     <Card className="space-y-3">

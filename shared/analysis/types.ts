@@ -15,4 +15,6 @@ export interface StoredAnalysis {
   result: AnalysisResult;
   /** relecture avec convention collective / accord d'entreprise ; absente si aucun document joint. */
   documentReview?: DocumentReviewResult;
+  /** paiement Essentiel de cette analyse : ouvre le passage au Complet au prix de l'écart. */
+  receipt?: string;
 }

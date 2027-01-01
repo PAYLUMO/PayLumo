@@ -24,6 +24,9 @@ import {
 } from '@/features/offers/offers';
 import { DocumentSlot } from './DocumentSlot';
 import { LaunchWarning } from './LaunchWarning';
+import { DOC_SLOTS, PUBLIC_DOC_SLOTS } from './docSlots';
+import { runDemo } from '@/features/demo/runDemo';
+import { rememberBulletin } from '@/features/upgrade/bulletinMemory';
 import { loadDocument, tailorDocuments, type LoadedDoc } from './docText';
 import { precheckPdf } from './precheck';
 import { redactSensitive } from './redact';
@@ -65,54 +68,6 @@ type Phase =
   | { s: 'analyzing'; file: File; masked: string | null }
   /** `unmasked` : le masquage a échoué, rien n'a été envoyé. */
   | { s: 'error'; message: string; file?: File; unmasked?: boolean };
-
-/** Les documents facultatifs de l'offre Complet (salarié du privé). */
-const DOC_SLOTS: { kind: DocSource; label: string; hint: string }[] = [
-  {
-    kind: 'convention',
-    label: 'Convention collective (PDF)',
-    hint: 'Le texte, ou les extraits sur la rémunération, les primes, les congés.',
-  },
-  {
-    kind: 'accord',
-    label: 'Accord d’entreprise (PDF)',
-    hint: 'Facultatif : primes, temps de travail, congés propres à votre entreprise.',
-  },
-  {
-    kind: 'autre',
-    label: 'Autre document (PDF)',
-    hint: 'Par exemple le dernier barème des salaires. Évitez un document à votre nom (contrat, courrier). Sans rapport avec la paie, il n’est pas pris en compte.',
-  },
-];
-
-/** Les emplacements d'un agent public : ses primes sont souvent réparties dans plusieurs textes. */
-const PUBLIC_DOC_SLOTS: { kind: DocSource; label: string; hint: string }[] = [
-  {
-    kind: 'convention',
-    label: 'Délibération sur les primes (PDF)',
-    hint: 'Le régime indemnitaire voté par votre employeur (RIFSEEP, IFSE, CIA, sujétions).',
-  },
-  {
-    kind: 'accord',
-    label: 'Accord ou règlement interne (PDF)',
-    hint: 'Facultatif : temps de travail, dimanches, astreintes, congés.',
-  },
-  {
-    kind: 'autre',
-    label: 'Autre document (PDF)',
-    hint: 'Par exemple le barème des indemnités. Évitez un document à votre nom (arrêté individuel, courrier).',
-  },
-  {
-    kind: 'delib2',
-    label: '2e délibération (PDF)',
-    hint: 'Facultatif : dimanches et jours fériés, contraintes horaires, astreintes.',
-  },
-  {
-    kind: 'delib3',
-    label: '3e délibération (PDF)',
-    hint: 'Facultatif : travaux dangereux ou salissants, autres primes.',
-  },
-];
 
 function readStoredConvention(): string {
   const v = readPref(CONVENTION_KEY);
@@ -239,6 +194,8 @@ export function ImportPage() {
         writePref(CONVENTION_KEY, convention);
         writePref(EFFECTIF_KEY, effectif);
         writePref(REGIME_KEY, regime);
+        // gardé en mémoire (jamais enregistré) pour un éventuel passage au Complet
+        rememberBulletin(outcome.analysis.id, redaction.file);
         setCurrent(outcome.analysis);
         navigate(`/resultats/${outcome.analysis.id}`);
         return;
@@ -254,18 +211,17 @@ export function ImportPage() {
     }
   };
 
-  const loadExample = useCallback(
-    async (name: string) => {
-      try {
-        const res = await fetch(`${import.meta.env.BASE_URL}${name}`);
-        const blob = await res.blob();
-        await check(new File([blob], name, { type: 'application/pdf' }));
-      } catch {
-        setPhase({ s: 'error', message: 'Impossible de charger l’exemple.' });
-      }
-    },
-    [check],
-  );
+  /** Les exemples affichent directement leur résultat : ni offre, ni code, ni envoi au serveur. */
+  const showExample = async (name: Parameters<typeof runDemo>[0]) => {
+    setPhase({ s: 'checking' });
+    try {
+      const analysis = await runDemo(name);
+      setCurrent(analysis);
+      navigate(`/resultats/${analysis.id}`);
+    } catch {
+      setPhase({ s: 'error', message: 'Impossible de charger l’exemple.' });
+    }
+  };
 
   const busy = phase.s === 'redacting' || phase.s === 'analyzing';
   const file =
@@ -335,15 +291,15 @@ export function ImportPage() {
           <div className="flex flex-wrap justify-center gap-2 pt-1 text-xs">
             <button
               type="button"
-              onClick={() => void loadExample('exemple-bulletin.pdf')}
+              onClick={() => void showExample('exemple-bulletin')}
               className="text-brand-700 underline dark:text-brand-300"
             >
-              Tester avec un exemple
+              Voir un exemple
             </button>
             <span className="text-muted">·</span>
             <button
               type="button"
-              onClick={() => void loadExample('exemple-bulletin-anomalie.pdf')}
+              onClick={() => void showExample('exemple-bulletin-anomalie')}
               className="text-brand-700 underline dark:text-brand-300"
             >
               exemple avec une anomalie

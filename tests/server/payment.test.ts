@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const runAnalysis = vi.fn();
+const runUpgrade = vi.fn();
 class UnreadableError extends Error {}
 class TransientError extends Error {}
 class BusyError extends Error {}
-vi.mock('../../server/analyze.js', () => ({ runAnalysis, UnreadableError, TransientError, BusyError }));
+vi.mock('../../server/analyze.js', () => ({ runAnalysis, runUpgrade, UnreadableError, TransientError, BusyError }));
 
 const { default: app } = await import('../../server/app.js');
 const { setStripeForTests, paymentConfig } = await import('../../server/payment.js');
@@ -146,5 +147,61 @@ describe('paiement : garde-fous', () => {
     const params = create.mock.calls[0][0];
     expect(params.line_items[0].price_data.unit_amount).toBe(499);
     expect(params.payment_intent_data.capture_method).toBe('manual');
+  });
+});
+
+describe('passage au Complet après un Essentiel', () => {
+  const FIRST = 'cs_test_premier1234567890';
+  const update = vi.fn();
+  const paid = (extra: Record<string, unknown> = {}) => ({
+    metadata: { offer: 'essentiel' },
+    payment_intent: { id: 'pi_1', status: 'succeeded', amount_received: 199, metadata: {}, ...extra },
+  });
+  const upgradeHeld = {
+    metadata: { offer: 'upgrade', from: FIRST },
+    payment_intent: { id: 'pi_2', status: 'requires_capture', amount_capturable: 300 },
+  };
+  let origin: ReturnType<typeof paid>;
+
+  beforeEach(() => {
+    origin = paid();
+    update.mockReset();
+    runUpgrade.mockReset().mockResolvedValue({ status: 'ok' });
+    create.mockResolvedValue({ id: SESSION, client_secret: 's' });
+    setStripeForTests({
+      checkout: { sessions: { retrieve: async (id: string) => (id === FIRST ? origin : upgradeHeld), create } },
+      paymentIntents: { capture, cancel, update },
+    });
+  });
+  const open = (from = FIRST) => post('/api/payment-session', { offer: 'upgrade', consent: true, from });
+  const upgrade = (extra: Record<string, unknown> = {}) =>
+    post('/api/upgrade', { pdf: PDF_B64, payment: SESSION, documents: [DOC], ...extra });
+
+  it('le paiement de l’écart ne s’ouvre que pour un Essentiel débité et pas déjà complété', async () => {
+    expect((await open()).status).toBe(200);
+    expect(create.mock.calls[0][0].line_items[0].price_data.unit_amount).toBe(300);
+    origin = paid({ metadata: { upgraded: 'oui' } });
+    expect((await open()).status).toBe(402);
+    origin = paid({ status: 'requires_capture' });
+    expect((await open()).status).toBe(402);
+  });
+
+  it('comparaison réussie : 3 € débités et l’analyse marquée comme complétée', async () => {
+    expect(await (await upgrade()).json()).toMatchObject({ charged: 300 });
+    expect(capture).toHaveBeenCalledWith('pi_2', { amount_to_capture: 300 });
+    expect(update).toHaveBeenCalledWith('pi_1', { metadata: { upgraded: 'oui' } });
+  });
+
+  it('comparaison non aboutie : rien débité', async () => {
+    runUpgrade.mockResolvedValue({ status: 'unavailable' });
+    expect(await (await upgrade()).json()).toMatchObject({ charged: 0 });
+    expect(capture).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledWith('pi_2');
+  });
+
+  it('sans document, ou avec le paiement pour une analyse entière : refusé', async () => {
+    expect((await upgrade({ documents: [] })).status).toBe(400);
+    expect((await analyze()).status).toBe(402);
+    expect(runAnalysis).not.toHaveBeenCalled();
   });
 });

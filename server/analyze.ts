@@ -82,6 +82,10 @@ async function runReview(
   }
 }
 
+/** Passage au Complet : seule la comparaison avec les documents est faite, le bulletin est déjà analysé. */
+export const runUpgrade = (pdfBase64: string, docs: ReviewDocument[], publicSector: boolean) =>
+  runReview(pdfBase64, docs, publicSector);
+
 /**
  * @param pdfBase64 le PDF (base64 sans préfixe data:)
  * @param fileName  pour l'étiquette de l'analyse

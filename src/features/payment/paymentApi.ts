@@ -1,4 +1,4 @@
-import type { OfferId } from '@shared/prices';
+import type { CheckoutItem } from '@shared/prices';
 import { apiUrl, postJson } from '@/lib/api';
 
 export interface PaymentConfig {
@@ -23,8 +23,8 @@ export async function fetchPaymentConfig(): Promise<PaymentConfig> {
   }
 }
 
-export async function createCheckout(offer: OfferId): Promise<{ id: string; clientSecret: string }> {
-  const res = await postJson('/api/payment-session', JSON.stringify({ offer, consent: true }));
+export async function createCheckout(offer: CheckoutItem, from?: string): Promise<{ id: string; clientSecret: string }> {
+  const res = await postJson('/api/payment-session', JSON.stringify({ offer, consent: true, from }));
   if (!res.ok) throw new Error(`paiement indisponible (${res.status})`);
   return (await res.json()) as { id: string; clientSecret: string };
 }

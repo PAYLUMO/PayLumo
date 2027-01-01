@@ -13,7 +13,9 @@
  */
 
 import Stripe from 'stripe';
-import { PRICE_CENTS, isOfferId, type OfferId } from '../shared/prices.js';
+import { PRICE_CENTS, isOfferId, itemCents, type CheckoutItem } from '../shared/prices.js';
+
+const ITEM_NAME: Record<CheckoutItem, string> = { essentiel: 'Essentiel', complet: 'Complet', upgrade: 'Passage au Complet' };
 
 export interface PaymentConfig {
   enabled: boolean;
@@ -55,7 +57,12 @@ export function setStripeForTests(fake: unknown): void {
 /** Version du texte accepté dans `LaunchWarning`. */
 const CONSENT = 'execution-immediate-v1';
 
-export async function createCheckout(offer: OfferId): Promise<{ id: string; clientSecret: string }> {
+export async function createCheckout(
+  offer: CheckoutItem,
+  /** pour un passage au Complet : le paiement Essentiel d'origine. */
+  from?: string,
+): Promise<{ id: string; clientSecret: string }> {
+  const origin: Record<string, string> = from ? { from } : {};
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
     ui_mode: 'embedded_page',
@@ -69,40 +76,63 @@ export async function createCheckout(offer: OfferId): Promise<{ id: string; clie
         quantity: 1,
         price_data: {
           currency: 'eur',
-          unit_amount: PRICE_CENTS[offer],
-          product_data: { name: `PayLumo — ${offer === 'complet' ? 'Complet' : 'Essentiel'} (1 bulletin)` },
+          unit_amount: itemCents(offer),
+          product_data: { name: `PayLumo — ${ITEM_NAME[offer]} (1 bulletin)` },
         },
       },
     ],
     // trace de la case cochée avant le paiement (exécution immédiate, droit de rétractation)
-    metadata: { offer, consent: CONSENT },
-    payment_intent_data: { capture_method: 'manual', metadata: { offer, consent: CONSENT } },
+    metadata: { offer, consent: CONSENT, ...origin },
+    payment_intent_data: { capture_method: 'manual', metadata: { offer, consent: CONSENT, ...origin } },
   });
   return { id: session.id, clientSecret: session.client_secret! };
 }
 
 export interface HeldPayment {
   intentId: string;
-  offer: OfferId;
+  offer: CheckoutItem;
   amount: number;
+  /** passage au Complet : paiement Essentiel d'origine. */
+  from?: string;
 }
 
-/** La réservation liée à une session de paiement, si elle est encore utilisable. */
-export async function findHeldPayment(sessionId: unknown): Promise<HeldPayment | null> {
+async function retrieveSession(sessionId: unknown): Promise<Stripe.Checkout.Session | null> {
   if (typeof sessionId !== 'string' || !/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return null;
-  let session: Stripe.Checkout.Session;
   try {
-    session = await stripe().checkout.sessions.retrieve(sessionId, { expand: ['payment_intent'] });
+    return await stripe().checkout.sessions.retrieve(sessionId, { expand: ['payment_intent'] });
   } catch (err) {
     if ((err as { code?: string }).code === 'resource_missing') return null;
     throw err;
   }
+}
+
+/** Un Essentiel réellement débité, pas encore complété. Rend l'identifiant du paiement, sinon null. */
+export async function findUpgradable(sessionId: unknown): Promise<string | null> {
+  const intent = (await retrieveSession(sessionId))?.payment_intent;
+  if (!intent || typeof intent === 'string' || intent.status !== 'succeeded') return null;
+  if (intent.amount_received !== PRICE_CENTS.essentiel || intent.metadata?.upgraded === 'oui') return null;
+  return intent.id;
+}
+
+/** Un seul passage au Complet par analyse. Ne lève jamais : le client a déjà sa comparaison. */
+export async function markUpgraded(intentId: string): Promise<void> {
+  try {
+    await stripe().paymentIntents.update(intentId, { metadata: { upgraded: 'oui' } });
+  } catch (err) {
+    console.error('[paiement] marquage impossible:', err instanceof Error ? err.message : err);
+  }
+}
+
+/** La réservation liée à une session de paiement, si elle est encore utilisable. */
+export async function findHeldPayment(sessionId: unknown): Promise<HeldPayment | null> {
+  const session = await retrieveSession(sessionId);
+  if (!session) return null;
   const intent = session.payment_intent;
   const offer = session.metadata?.offer;
   // « requires_capture » : réservé, ni encore débité ni annulé
   if (!intent || typeof intent === 'string' || intent.status !== 'requires_capture') return null;
-  if (!isOfferId(offer) || intent.amount_capturable < PRICE_CENTS[offer]) return null;
-  return { intentId: intent.id, offer, amount: PRICE_CENTS[offer] };
+  if (!(isOfferId(offer) || offer === 'upgrade') || intent.amount_capturable < itemCents(offer)) return null;
+  return { intentId: intent.id, offer, amount: itemCents(offer), from: session.metadata?.from };
 }
 
 export async function capturePayment(intentId: string, amount: number): Promise<void> {

@@ -9,8 +9,11 @@ import { MONTH_NAMES } from '@shared/lib/dates';
 
 export const DEMO_ID = 'demo-exemple';
 
-export async function runDemo(): Promise<StoredAnalysis> {
-  const res = await fetch(`${import.meta.env.BASE_URL}exemple-bulletin-anomalie.pdf`);
+export async function runDemo(
+  name: 'exemple-bulletin' | 'exemple-bulletin-anomalie' = 'exemple-bulletin-anomalie',
+): Promise<StoredAnalysis> {
+  const res = await fetch(`${import.meta.env.BASE_URL}${name}.pdf`);
+  if (!res.ok) throw new Error('exemple introuvable');
   const buf = await res.arrayBuffer();
 
   const [{ readPdfText }, { extractPayslip }, { analyzePayslip }] = await Promise.all([
@@ -27,7 +30,7 @@ export async function runDemo(): Promise<StoredAnalysis> {
   const periode = month && year ? `${MONTH_NAMES[month - 1]} ${year}` : 'exemple';
 
   return {
-    id: DEMO_ID,
+    id: name === 'exemple-bulletin' ? `${DEMO_ID}-sain` : DEMO_ID,
     createdAt: Date.now(),
     fileName: 'exemple-bulletin.pdf',
     label: `Exemple · ${periode}${payslip.employer.name ? ` · ${payslip.employer.name}` : ''}`,

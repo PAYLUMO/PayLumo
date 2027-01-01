@@ -16,7 +16,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { keyStatus, modelName } from './claude.js';
-import { runAnalysis, BusyError, TransientError, UnreadableError } from './analyze.js';
+import { runAnalysis, runUpgrade, BusyError, TransientError, UnreadableError } from './analyze.js';
 import { findConventionByLabel } from '../shared/data/conventions.js';
 import { docBudget, type ReviewDocument } from '../shared/analysis/documentReview.js';
 import type { DocSource } from '../shared/extraction.js';
@@ -25,7 +25,7 @@ import { PRICE_CENTS, isOfferId } from '../shared/prices.js';
 import {
   capturePayment,
   createCheckout,
-  findHeldPayment,
+  findHeldPayment, findUpgradable, markUpgraded,
   paymentConfig,
   releasePayment,
   type HeldPayment,
@@ -121,9 +121,14 @@ app.post('/api/payment-session', async (c) => {
   if (rateLimited(ipOf((n) => c.req.header(n)))) return c.json({ error: 'rate_limited' }, 429);
   const body = (await c.req.json().catch(() => null)) as { offer?: unknown; consent?: unknown } | null;
   const offer = body?.offer;
-  if (!isOfferId(offer)) return c.json({ error: 'bad_offer' }, 400);
+  if (!isOfferId(offer) && offer !== 'upgrade') return c.json({ error: 'bad_offer' }, 400);
   if (body?.consent !== true) return c.json({ error: 'consent_required' }, 400);
   try {
+    if (offer === 'upgrade') {
+      const from = (body as { from?: unknown }).from;
+      if (!(await findUpgradable(from))) return c.json({ error: 'not_upgradable' }, 402);
+      return c.json(await createCheckout(offer, from as string));
+    }
     return c.json(await createCheckout(offer));
   } catch (err) {
     console.error('[paiement] ouverture:', err instanceof Error ? err.message : err);
@@ -190,7 +195,8 @@ app.post('/api/analyze', async (c) => {
       console.error('[paiement] vérification:', err instanceof Error ? err.message : err);
       return c.json({ error: 'retry' }, 502);
     }
-    if (!held || inProgress.has(held.intentId)) return c.json({ error: 'payment_invalid' }, 402);
+    // un paiement de complément ne lance pas une analyse entière
+    if (!held || held.offer === 'upgrade' || inProgress.has(held.intentId)) return c.json({ error: 'payment_invalid' }, 402);
     if (held.offer === 'essentiel' && documents.length > 0) return c.json({ error: 'payment_offer' }, 402);
     inProgress.add(held.intentId);
   }
@@ -212,7 +218,9 @@ app.post('/api/analyze', async (c) => {
       console.error('[paiement] débit:', err instanceof Error ? err.message : err);
       return c.json({ error: 'retry' }, 502);
     }
-    return c.json({ ...analysis, charged: amount });
+    // un Essentiel débité pourra être complété plus tard
+    const receipt = amount === PRICE_CENTS.essentiel ? { receipt: body.payment as string } : {};
+    return c.json({ ...analysis, ...receipt, charged: amount });
   } catch (err) {
     if (err instanceof BusyError) {
       console.error('[analyze] saturé:', err.message);
@@ -229,6 +237,67 @@ app.post('/api/analyze', async (c) => {
     }
     console.error('[analyze] inattendu:', err instanceof Error ? err.message : err);
     return c.json({ error: 'server_error' }, 500);
+  } finally {
+    if (held) inProgress.delete(held.intentId);
+  }
+});
+
+app.post('/api/upgrade', async (c) => {
+  if (rateLimited(ipOf((n) => c.req.header(n)))) return c.json({ error: 'rate_limited' }, 429);
+  const body = (await c.req.json().catch(() => null)) as {
+    code?: unknown;
+    pdf?: unknown;
+    documents?: unknown;
+    secteur?: unknown;
+    payment?: unknown;
+  } | null;
+  if (!body) return c.json({ error: 'bad_json' }, 400);
+
+  const payment = paymentConfig();
+  const usesPayment = payment.enabled && body.payment != null;
+  if (!payment.codeAccepted) {
+    if (!usesPayment) return c.json({ error: 'payment_required' }, 402);
+  } else if ((!usesPayment || payment.codeRequired) && !codeOk(body.code)) {
+    return c.json({ error: 'bad_code' }, 401);
+  }
+  const decoded = decodePdf(body.pdf);
+  if ('error' in decoded) return c.json({ error: decoded.error }, decoded.status);
+  const documents = parseDocuments(body.documents);
+  if ('error' in documents || documents.length === 0) return c.json({ error: 'bad_documents' }, 400);
+
+  let held: HeldPayment | null = null;
+  if (usesPayment) {
+    try {
+      held = await findHeldPayment(body.payment);
+    } catch (err) {
+      console.error('[paiement] vérification:', err instanceof Error ? err.message : err);
+      return c.json({ error: 'retry' }, 502);
+    }
+    if (!held || held.offer !== 'upgrade' || inProgress.has(held.intentId)) {
+      return c.json({ error: 'payment_invalid' }, 402);
+    }
+    inProgress.add(held.intentId);
+  }
+
+  try {
+    const review = await runUpgrade(decoded.bytes.toString('base64'), documents, body.secteur === 'public');
+    if (!held) return c.json({ documentReview: review });
+    if (review.status !== 'ok') {
+      // comparaison non aboutie : rien n'est débité
+      await releasePayment(held.intentId);
+      return c.json({ documentReview: review, charged: 0 });
+    }
+    try {
+      await capturePayment(held.intentId, held.amount);
+    } catch (err) {
+      console.error('[paiement] débit:', err instanceof Error ? err.message : err);
+      return c.json({ error: 'retry' }, 502);
+    }
+    if (held.from) {
+      const origin = await findUpgradable(held.from).catch(() => null);
+      if (origin) await markUpgraded(origin);
+    }
+    return c.json({ documentReview: review, charged: held.amount });
   } finally {
     if (held) inProgress.delete(held.intentId);
   }

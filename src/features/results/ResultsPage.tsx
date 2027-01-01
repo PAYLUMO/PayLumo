@@ -14,6 +14,7 @@ import { PasCheck } from './PasCheck';
 import { Positioning } from './Positioning';
 import { Anomalies } from './Anomalies';
 import { DocumentReviewCard } from './DocumentReviewCard';
+import { UpgradeCard } from '@/features/upgrade/UpgradeCard';
 import { DownloadReport } from './DownloadReport';
 import { PayrollMessage } from './PayrollMessage';
 
@@ -53,16 +54,21 @@ export function ResultsPage() {
     );
   }
 
-  const { payslip, result } = analysis;
+  // la version en mémoire est la plus récente (comparaison ajoutée après coup)
+  const shown = current?.id === analysis.id ? current : analysis;
+  const { payslip, result } = shown;
 
   return (
     <div className="space-y-4">
-      <Summary analysis={analysis} />
-      {result.summary.canAnalyze && <DownloadReport analysis={analysis} />}
+      <Summary analysis={shown} />
+      {result.summary.canAnalyze && <DownloadReport analysis={shown} />}
       {result.summary.canAnalyze && <CostVsNet payslip={payslip} />}
       <Anomalies result={result} />
-      {analysis.documentReview && <DocumentReviewCard review={analysis.documentReview} />}
-      {result.summary.canAnalyze && <PayrollMessage key={analysis.id} analysis={analysis} />}
+      {shown.documentReview && <DocumentReviewCard review={shown.documentReview} />}
+      <UpgradeCard key={`upgrade-${shown.id}`} analysis={shown} />
+      {result.summary.canAnalyze && (
+        <PayrollMessage key={`${shown.id}-${shown.documentReview?.status ?? 'seul'}`} analysis={shown} />
+      )}
       {result.summary.canAnalyze && (
         <>
           <PasCheck payslip={payslip} />
